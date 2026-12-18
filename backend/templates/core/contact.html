@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load spbk %}
+{% block title %}Contact | {{ site.business_name }}{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading="Your dream pool starts with one conversation." crumb="Contact" %}
+<div class="mx-auto grid max-w-[1240px] gap-6 px-5 py-16 md:grid-cols-2 md:px-10">
+  <div class="rounded-[26px] bg-white p-7">
+    <h2 class="mt-0 text-3xl font-extrabold">WhatsApp or call</h2>
+    <p class="text-lg"><a href="tel:+{{ site.whatsapp_number }}" class="font-bold">{{ site.phone_display }}</a></p>
+    <a href="{% wa 'Hi SPBK! I would like a free quote for a swimming pool.' %}" data-lead="cta" target="_blank" rel="noopener" class="btn btn-coral">Chat on WhatsApp</a>
+  </div>
+  <div class="rounded-[26px] bg-white p-7 text-lg leading-relaxed">
+    <h2 class="mt-0 text-3xl font-extrabold">Where we work</h2>
+    <p>{{ site.coverage }}.</p>
+    {% if site.address %}<p>{{ site.address }}</p>{% endif %}
+    {% if site.hours %}<p>{{ site.hours }}</p>{% endif %}
+    {% if site.email %}<p><a href="mailto:{{ site.email }}">{{ site.email }}</a></p>{% endif %}
+  </div>
+</div>
+{% endblock %}

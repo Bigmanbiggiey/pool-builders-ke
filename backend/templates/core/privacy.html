@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Privacy | {{ site.business_name }}{% endblock %}
+{% block content %}
+{# TODO(SPBK): have this reviewed against the Kenya Data Protection Act 2019 before launch. #}
+{% include "partials/page_head.html" with heading="Privacy" crumb="Privacy" %}
+<div class="mx-auto max-w-[760px] px-5 py-16 text-[17px] leading-relaxed md:px-10">
+  <p>{{ site.business_name }} runs this website. This page explains what it records about you.</p>
+  <h2 class="text-2xl font-extrabold">When you tap a WhatsApp button</h2>
+  <p>We record what you asked about: the pool type, shape, size and extras you picked, the county or town you typed, the page you were on, and the campaign tags in the link (for example, that you came from TikTok). We do <b>not</b> record your name or phone number on this website. Those only reach us if you send the WhatsApp message, and that conversation is handled by WhatsApp.</p>
+  <p>We use this to reply to you and to learn which parts of the site help people get in touch.</p>
+  <h2 class="text-2xl font-extrabold">Visitor statistics</h2>
+  <p>We count visits with Plausible Analytics, which uses no cookies and stores no personal data.</p>
+  <h2 class="text-2xl font-extrabold">Your rights</h2>
+  <p>To ask what we hold, or to have it deleted, call or WhatsApp us on {{ site.phone_display }}{% if site.email %} or email {{ site.email }}{% endif %}.</p>
+</div>
+{% endblock %}

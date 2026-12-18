@@ -1,0 +1,7 @@
+<div class="flex flex-wrap gap-2">
+  {% for c in counties %}
+  {% if c.published %}<a href="{{ c.get_absolute_url }}" class="rounded-full bg-aqua-tint px-3.5 py-2.5 text-[15px] font-medium text-ink no-underline hover:bg-aqua/40">{{ c.chip_label }}</a>
+  {% else %}<span class="rounded-full bg-aqua-tint px-3.5 py-2.5 text-[15px] font-medium">{{ c.chip_label }}</span>{% endif %}
+  {% endfor %}
+  <span class="rounded-full border border-rule px-3.5 py-2.5 text-[15px] font-medium">+ every other county</span>
+</div>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load spbk %}
+{% block title %}How much does a swimming pool cost in Kenya? | {{ site.short_name }}{% endblock %}
+{% block description %}What decides the price of a swimming pool in Kenya: size, shape, finishes, site and extras. {% if any_price %}Starting prices by pool type, and{% endif %} a free quote on WhatsApp.{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading="How much does a swimming pool cost in Kenya?" crumb="Pool cost" lead="Every site is different, so every pool is priced after a free consultation. Here is what decides the price." %}
+<div class="mx-auto max-w-[1240px] px-5 py-16 md:px-10">
+  <h2 class="mt-0 text-3xl font-extrabold md:text-4xl">{% if any_price %}Starting prices by pool type{% else %}Pick a pool type for a free quote{% endif %}</h2>
+  {% if any_price %}<p class="mb-8 max-w-[640px] text-slate">These are starting points, not a quote.</p>{% endif %}
+  <div class="mt-8">{% include "partials/price_cards.html" %}</div>
+
+  <h2 class="mt-20 text-3xl font-extrabold md:text-4xl">What changes the price</h2>
+  <ul class="grid list-none gap-4 p-0 md:grid-cols-2">
+    <li class="rounded-[22px] bg-white p-6"><b class="font-display text-xl">Size and depth</b><p class="mb-0 text-slate">More volume means more digging, steel, concrete and water.</p></li>
+    <li class="rounded-[22px] bg-white p-6"><b class="font-display text-xl">Shape</b><p class="mb-0 text-slate">Rectangles are simplest to build. L-shapes, freeform curves and infinity edges take more formwork and finishing.</p></li>
+    <li class="rounded-[22px] bg-white p-6"><b class="font-display text-xl">The site</b><p class="mb-0 text-slate">Rock, slope, access for machines and distance all affect excavation and transport.</p></li>
+    <li class="rounded-[22px] bg-white p-6"><b class="font-display text-xl">Finishes and extras</b><p class="mb-0 text-slate">Tiles, coping, lighting, a jacuzzi, steps and decking are chosen with you and priced line by line.</p></li>
+  </ul>
+
+  <h2 class="mt-20 text-3xl font-extrabold md:text-4xl">What you are paying for</h2>
+  <p class="text-slate">Every pool goes through the same stages. You can watch each of them on our TikTok.</p>
+  <ol class="grid list-none gap-3 p-0 md:grid-cols-2">
+    {% for s in stages %}<li class="flex gap-3.5 rounded-[18px] bg-white px-4 py-3"><span class="flex size-[34px] flex-none items-center justify-center rounded-xl bg-navy text-sm font-bold text-white">{{ s.order }}</span><span><b class="block font-display text-lg">{{ s.title }}</b><span class="text-[15px] text-slate">{{ s.description }}{% if s.typical_duration %} · {{ s.typical_duration }}{% endif %}</span></span></li>{% endfor %}
+  </ol>
+
+  {% if faqs %}<h2 class="mt-20 text-3xl font-extrabold md:text-4xl">Questions</h2>{% include "partials/faq_list.html" %}{% endif %}
+</div>
+{% include "partials/cta.html" %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load spbk %}
+{% block title %}{{ project.title }}, {{ project.county.name }} | {{ site.short_name }}{% endblock %}
+{% block description %}{{ project.pool_type.name }} in {{ project.county.name }}{% if project.size_label %}, {{ project.size_label }}{% endif %}{% if project.weeks_on_site %}, built in {{ project.weeks_on_site }} weeks{% endif %} by {{ site.business_name }}.{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading=project.title crumb="Our pools" %}
+<div class="mx-auto max-w-[1240px] px-5 py-12 md:px-10">
+  <ul class="m-0 mb-8 flex list-none flex-wrap gap-2.5 p-0 text-[15px]">
+    <li class="rounded-full bg-aqua-tint px-3.5 py-2">{{ project.county.name }}</li>
+    <li class="rounded-full bg-aqua-tint px-3.5 py-2">{{ project.pool_type.name }}</li>
+    {% if project.size_label %}<li class="rounded-full bg-aqua-tint px-3.5 py-2 font-mono">{{ project.size_label }}</li>{% endif %}
+    {% if project.weeks_on_site %}<li class="rounded-full bg-aqua-tint px-3.5 py-2">{{ project.weeks_on_site }} weeks on site</li>{% endif %}
+  </ul>
+  {% if before_after_props %}
+    {{ before_after_props|json_script:"ba-props" }}
+    <div data-island="ProjectBeforeAfter" data-props="ba-props" class="mb-12">
+      <div data-fallback class="grid gap-4 md:grid-cols-2"><img src="{{ before_after_props.before.src }}" alt="{{ before_after_props.before.alt }}" class="w-full rounded-3xl"><img src="{{ before_after_props.after.src }}" alt="{{ before_after_props.after.alt }}" class="w-full rounded-3xl"></div>
+    </div>
+  {% elif project.cover %}<img src="{{ project.cover.url }}" alt="{{ project.cover_alt|default:project.title }}" class="mb-12 w-full rounded-3xl">{% endif %}
+  <div class="flex flex-wrap gap-10">
+    <div class="min-w-0 flex-[2_1_480px] text-[17px] leading-relaxed">{{ project.story|linebreaks }}
+      {% if project.tiktok_url %}<p><a href="{{ project.tiktok_url }}" class="font-bold">Watch this build on TikTok →</a></p>{% endif %}
+    </div>
+    {% if plan_props %}
+    <div class="min-w-0 flex-[1_1_360px]">
+      {{ plan_props|json_script:"plan-props" }}
+      <div data-island="ProjectPlan" data-props="plan-props"><p data-fallback class="font-mono text-slate">PLAN · {{ project.size_label }}</p></div>
+    </div>
+    {% endif %}
+  </div>
+  {% if stages_props %}
+  <h2 class="mt-16 text-3xl font-extrabold">The build, stage by stage</h2>
+  {{ stages_props|json_script:"project-stages-props" }}
+  <div data-island="ProjectStages" data-props="project-stages-props">
+    <ol data-fallback class="grid list-none gap-4 p-0 md:grid-cols-3">{% for s in stages_props.steps %}<li><img src="{{ s.image }}" alt="{{ s.alt }}" loading="lazy" class="w-full rounded-2xl"><b class="mt-2 block">{{ s.title }}</b></li>{% endfor %}</ol>
+  </div>
+  {% endif %}
+  <div class="mt-16 flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-aqua-tint p-7">
+    <p class="m-0 font-display text-2xl font-extrabold">Want a pool like this one?</p>
+    <a href="{% wa 'Hi SPBK! I saw '|add:project.title|add:' on your website and I want a pool like it.' %}" data-lead="project" data-lead-pool="{{ project.pool_type.name }}" target="_blank" rel="noopener" class="btn btn-coral">I want one like this</a>
+  </div>
+</div>
+{% endblock %}

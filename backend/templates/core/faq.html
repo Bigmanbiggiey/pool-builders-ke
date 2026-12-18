@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Swimming pool questions answered | {{ site.business_name }}{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading="Questions, answered" crumb="FAQ" lead="Building a pool is a big decision. Here is what people ask us most." %}
+<div class="mx-auto max-w-[860px] px-5 py-16 md:px-10">{% include "partials/faq_list.html" %}</div>
+{% include "partials/cta.html" %}
+{% endblock %}

@@ -1,0 +1,22 @@
+<section id="e-build" class="scroll-mt-4 bg-white py-24">
+  <div class="mx-auto max-w-[1240px] px-5 md:px-10">
+    <p class="eyebrow">02 — How we build</p>
+    <h2 class="mt-2.5 mb-2.5 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">Every stage matters.</h2>
+    <p class="mb-10 max-w-[640px] text-lg leading-normal text-slate md:text-[19px]">You thought building a pool was just digging a hole? Step through it: this is how SPBK builds pools that are made to last.</p>
+    {{ stages_props|json_script:"stages-props" }}
+    <div data-island="BuildStages" data-props="stages-props">
+      <ol data-fallback class="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+        {% for s in stages %}
+        <li class="flex gap-3.5 rounded-[18px] bg-paper px-4 py-3">
+          <span class="flex size-[34px] flex-none items-center justify-center rounded-xl bg-navy text-sm font-bold text-white">{{ s.order }}</span>
+          <span><b class="block font-display text-lg">{{ s.title }}</b><span class="text-[15px] text-slate">{{ s.description }}</span></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    <div class="mt-10 flex flex-wrap items-center gap-5 rounded-3xl bg-aqua-tint px-6 py-5">
+      <p class="m-0 flex-[1_1_400px] text-[17px] leading-normal"><b class="font-display text-xl">Watch it happen.</b> Every stage of our builds goes up on TikTok first: excavation, steel, walls, plaster, fill.</p>
+      <a href="{{ site.tiktok_url }}" class="btn btn-navy">See the builds on TikTok</a>
+    </div>
+  </div>
+</section>

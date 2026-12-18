@@ -1,0 +1,50 @@
+import './styles/site.css'
+import type { ComponentType } from 'react'
+import { bindLeadLinks } from './lib/leads'
+
+/**
+ * Islands: Django renders <div data-island="Name" data-props="json-script-id"> with a
+ * server-rendered fallback inside. Each island's code loads only on pages that use it.
+ */
+type Island = ComponentType<object>
+const as = (c: unknown) => c as Island
+
+const loaders: Record<string, () => Promise<Island>> = {
+  PoolDesigner: () => import('./islands/PoolDesigner').then((m) => as(m.PoolDesigner)),
+  BuildStages: () => import('./islands/BuildStages').then((m) => as(m.BuildStages)),
+  MobileCTA: () => import('./islands/MobileCTA').then((m) => as(m.MobileCTA)),
+  ProjectPlan: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectPlan)),
+  ProjectBeforeAfter: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectBeforeAfter)),
+  ProjectStages: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectStages)),
+}
+
+function readProps(el: HTMLElement): unknown {
+  const id = el.dataset.props
+  const script = id ? document.getElementById(id) : null
+  return script?.textContent ? JSON.parse(script.textContent) : {}
+}
+
+async function mountIslands() {
+  // Claim each island once, before any await, so a second run can never mount it again.
+  const nodes = [...document.querySelectorAll<HTMLElement>('[data-island]:not([data-claimed])')]
+  nodes.forEach((el) => (el.dataset.claimed = ''))
+  if (!nodes.length) return
+  const [{ createElement }, { createRoot }] = await Promise.all([import('react'), import('react-dom/client')])
+  nodes.forEach(async (el) => {
+    const load = loaders[el.dataset.island ?? '']
+    if (!load) return
+    try {
+      const Component = await load()
+      const host = document.createElement('div')
+      el.appendChild(host)
+      createRoot(host).render(createElement(Component, readProps(el) as object))
+      el.dataset.mounted = ''
+    } catch (err) {
+      // The server-rendered fallback stays visible.
+      console.error(`Island ${el.dataset.island} failed`, err)
+    }
+  })
+}
+
+bindLeadLinks()
+void mountIslands()

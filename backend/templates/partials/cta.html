@@ -1,0 +1,13 @@
+{% load spbk %}
+<section id="e-cta" class="mx-auto mb-24 max-w-[1240px] px-5 md:px-10">
+  <div class="flex flex-wrap items-center justify-between gap-8 rounded-[36px] bg-water p-8 md:p-14">
+    <div class="flex-[1_1_520px]">
+      <h2 class="m-0 mb-2.5 text-[34px] leading-[1.04] font-extrabold tracking-tight text-navy md:text-5xl">Your dream. Our expertise. Let's build!</h2>
+      <p class="m-0 text-lg text-navy">Free quote and consultation · Call or WhatsApp {{ site.phone_display }}</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a href="{% wa 'Hi SPBK! I would like a free quote for a swimming pool.' %}" data-lead="cta" target="_blank" rel="noopener" class="btn btn-navy text-lg">Chat on WhatsApp</a>
+      <a href="{% url 'core:home' %}#e-design" class="btn btn-white text-lg">Design your pool</a>
+    </div>
+  </div>
+</section>

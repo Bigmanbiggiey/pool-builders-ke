@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Design your pool | {{ site.business_name }}{% endblock %}
+{% block description %}Draw your swimming pool in 30 seconds: pick a shape, size and extras, then send it to SPBK on WhatsApp for a free quote.{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading="Design your pool" crumb="Design your pool" lead="Pick a shape, a size and extras. Send the design on WhatsApp and we reply with a free quote." %}
+{% include "partials/designer.html" with eyebrow="Pool designer" %}
+{% endblock %}
+{% block mobile_cta %}{% include "partials/mobile_cta.html" with hide_ids="e-design" %}{% endblock %}

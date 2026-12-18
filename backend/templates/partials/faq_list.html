@@ -1,0 +1,8 @@
+<div class="flex flex-col gap-2.5">
+  {% for f in faqs %}
+  <details class="faq rounded-[18px] border border-rule bg-white px-5" {% if forloop.first %}open{% endif %}>
+    <summary class="flex min-h-[60px] items-center justify-between gap-4 py-4 text-[17px] font-bold">{{ f.question }}<span aria-hidden="true" class="faq-mark flex size-8 flex-none items-center justify-center rounded-[10px] bg-aqua-tint text-lg"></span></summary>
+    <p class="m-0 mb-[18px] text-base leading-relaxed text-slate">{{ f.answer|linebreaksbr }}</p>
+  </details>
+  {% endfor %}
+</div>

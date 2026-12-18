@@ -1,0 +1,36 @@
+{% load static django_vite spbk %}<!doctype html>
+<html lang="en-KE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Swimming pool builders in Kenya | {{ site.business_name }}{% endblock %}</title>
+<meta name="description" content="{% block description %}We design, excavate, build and finish swimming pools, infinity pools and jacuzzis in all 47 counties of Kenya. Free quote on WhatsApp {{ site.phone_display }}.{% endblock %}">
+<link rel="canonical" href="{{ SITE_URL }}{{ request.path }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.business_name }}">
+<meta property="og:title" content="{% block og_title %}{{ site.business_name }}: {{ site.tagline }}{% endblock %}">
+<meta property="og:description" content="{% block og_description %}Custom swimming pools in all 47 counties of Kenya. Design, build, finish.{% endblock %}">
+<meta property="og:url" content="{{ SITE_URL }}{{ request.path }}">
+<meta name="theme-color" content="#0B1D2C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+{% vite_hmr_client %}{% vite_react_refresh %}
+{% vite_asset 'src/main.ts' %}
+{% if PLAUSIBLE_DOMAIN %}<script defer data-domain="{{ PLAUSIBLE_DOMAIN }}" src="{{ PLAUSIBLE_SCRIPT }}"></script>
+<script>window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>{% endif %}
+{% for block in jsonld %}{% if block %}<script type="application/ld+json">{{ block|jsonld }}</script>{% endif %}{% endfor %}
+{% block head %}{% endblock %}
+</head>
+<body>
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-white focus:px-4 focus:py-3">Skip to content</a>
+{% include "partials/nav.html" %}
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+{% include "partials/footer.html" %}
+{% block mobile_cta %}
+{% include "partials/mobile_cta.html" with hide_ids="e-design,e-cta" %}
+{% endblock %}
+</body>
+</html>

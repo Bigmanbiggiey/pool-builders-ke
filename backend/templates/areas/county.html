@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load spbk %}
+{% block title %}Swimming pool builders in {{ county.name }} | {{ site.short_name }}{% endblock %}
+{% block description %}{{ site.business_name }} designs and builds swimming pools in {{ county.name }}{% if county.towns %} ({{ county.towns }}){% endif %}. Free quote on WhatsApp {{ site.phone_display }}.{% endblock %}
+{% block content %}
+{% with heading="Swimming pool builders in "|add:county.name %}
+{% include "partials/page_head.html" with heading=heading crumb=county.name lead="We design, excavate, build and finish, from start to splash." %}
+{% endwith %}
+<div class="mx-auto max-w-[1240px] px-5 py-16 md:px-10">
+  {% if county.intro %}<div class="max-w-[760px] text-[17px] leading-relaxed">{{ county.intro|linebreaks }}</div>{% endif %}
+  {% if projects %}<h2 class="mt-12 text-3xl font-extrabold">Pools we have built in {{ county.name }}</h2>{% include "partials/project_cards.html" %}{% endif %}
+  <h2 class="mt-12 text-3xl font-extrabold">What we build in {{ county.name }}</h2>
+  {% include "partials/price_cards.html" %}
+  <div class="mt-12 flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-aqua-tint p-7">
+    <p class="m-0 font-display text-2xl font-extrabold">Planning a pool in {{ county.chip_label }}?</p>
+    <a href="{% wa 'Hi SPBK! I would like a free quote for a pool in '|add:county.name %}" data-lead="area_page" target="_blank" rel="noopener" class="btn btn-coral">Get a free quote</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* Django templates are part of the design: compile the classes they use. */
+@source "../../../backend/templates";
+@source "../../../backend/**/templates";
+
+/* Direction E (Blueprint × Splash) tokens, from the approved canvas. */
+@theme {
+  --color-navy: #0B1D2C;
+  --color-navy-2: #13304A;
+  --color-ink: #0B1D2C;
+  --color-slate: #46596A;
+  --color-mist: #C9DAE6;
+  --color-line: #2F5A78;
+  --color-pool: #0F6FB8;
+  --color-water: #29B6D8;
+  --color-aqua: #66D4E8;
+  --color-aqua-tint: #E3F6FA;
+  --color-coral: #FF6A4D;
+  --color-coral-tint: #FFF0EC;
+  --color-sand: #EFDDC3;
+  --color-sand-tint: #EEF2EC;
+  --color-paper: #F4F7F8;
+  --color-rule: #DCE6EA;
+  --color-whatsapp-bg: #E7DFD4;
+  --color-whatsapp-bubble: #D9FDD3;
+
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Element defaults live in the base layer so utility classes (buttons, nav) always win. */
+@layer base {
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display; }
+  a { color: var(--color-pool); }
+  a:hover { color: var(--color-navy); }
+  :focus-visible { outline: 3px solid var(--color-coral); outline-offset: 2px; }
+}
+
+@utility blueprint-grid {
+  background-image:
+    linear-gradient(rgb(102 212 232 / 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(102 212 232 / 0.09) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+@utility blueprint-grid-fine {
+  background-image:
+    linear-gradient(rgb(102 212 232 / 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(102 212 232 / 0.13) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+@utility blob { border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; }
+
+/* Section eyebrow, e.g. "01 — DESIGN YOUR POOL" */
+@utility eyebrow { @apply font-mono text-[13px] tracking-wider text-pool uppercase; }
+
+/* Buttons */
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-bold no-underline transition-colors;
+}
+@utility btn-coral { @apply bg-coral text-[#1B1B1B] hover:bg-[#ff8166] hover:text-[#1B1B1B]; }
+@utility btn-navy { @apply bg-navy text-white hover:bg-navy-2 hover:text-white; }
+@utility btn-white { @apply bg-white text-navy hover:bg-aqua-tint hover:text-navy; }
+@utility btn-ghost { @apply border-[1.5px] border-[#5E7C93] text-white hover:border-aqua hover:text-white; }
+
+/* FAQ disclosure without JavaScript */
+details.faq > summary { list-style: none; cursor: pointer; }
+details.faq > summary::-webkit-details-marker { display: none; }
+details.faq[open] .faq-mark { @apply bg-coral text-[#1B1B1B]; }
+details.faq[open] .faq-mark::before { content: "−"; }
+details.faq:not([open]) .faq-mark::before { content: "+"; }
+
+/* Islands replace their server-rendered fallback; avoid a flash of both. */
+[data-island][data-mounted] > [data-fallback] { display: none; }

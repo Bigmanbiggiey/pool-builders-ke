@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load spbk %}
+{% block title %}{{ pool_type.name }} builders in Kenya | {{ site.short_name }}{% endblock %}
+{% block description %}{{ pool_type.blurb }} Designed, built and finished by {{ site.business_name }} in all 47 counties.{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading=pool_type.name crumb=pool_type.name lead=pool_type.blurb %}
+<div class="mx-auto max-w-[1240px] px-5 py-16 md:px-10">
+  <div class="flex flex-wrap gap-6">
+    <div class="min-w-0 flex-[2_1_480px] text-[17px] leading-relaxed">{% if pool_type.body %}{{ pool_type.body|linebreaks }}{% else %}<p>We design, excavate, build and finish, from start to splash. Tell us about your site and we will send a free quote.</p>{% endif %}</div>
+    <aside class="flex-[1_1_300px] self-start rounded-[26px] bg-aqua-tint p-6">
+      {% if pool_type.typical_size %}<p class="m-0 font-mono text-sm text-slate">TYPICAL SIZE · {{ pool_type.typical_size }}</p>{% endif %}
+      {% if pool_type.price_from_kes %}<p class="my-2 font-display text-3xl font-extrabold">From {{ pool_type.price_from_kes|kes }}</p>{% endif %}
+      {% if pool_type.build_time %}<p class="m-0 text-slate">{{ pool_type.build_time }}</p>{% endif %}
+      <a href="{% wa 'Hi SPBK! I would like to know more about: '|add:pool_type.name %}" data-lead="price_row" data-lead-pool="{{ pool_type.name }}" target="_blank" rel="noopener" class="btn btn-coral mt-4 w-full">Ask about a {{ pool_type.name|lower }}</a>
+    </aside>
+  </div>
+  {% if projects %}<h2 class="mt-16 text-3xl font-extrabold">{{ pool_type.name }}s we have built</h2>{% include "partials/project_cards.html" %}{% endif %}
+  <h2 class="mt-16 text-3xl font-extrabold">Other pools we build</h2>
+  {% include "partials/price_cards.html" with pool_types=other_types %}
+</div>
+{% endblock %}

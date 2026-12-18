@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Swimming pools we have built | {{ site.business_name }}{% endblock %}
+{% block content %}
+{% include "partials/page_head.html" with heading="Our pools" crumb="Our pools" lead="From concrete shell to beautiful blue-water luxury." %}
+<div class="mx-auto max-w-[1240px] px-5 py-16 md:px-10">
+  {% if types or counties %}
+  <form method="get" class="mb-8 flex flex-wrap items-end gap-4" aria-label="Filter projects">
+    <label class="flex flex-col gap-1.5 font-semibold">Pool type
+      <select name="type" class="min-h-12 rounded-xl border-2 border-[#C5D6DD] bg-white px-3"><option value="">All</option>{% for t in types %}<option value="{{ t.slug }}" {% if t.slug == type_slug %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>
+    </label>
+    <label class="flex flex-col gap-1.5 font-semibold">County
+      <select name="county" class="min-h-12 rounded-xl border-2 border-[#C5D6DD] bg-white px-3"><option value="">All</option>{% for c in counties %}<option value="{{ c.slug }}" {% if c.slug == county_slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn btn-navy">Show pools</button>
+  </form>
+  {% endif %}
+  {% include "partials/project_cards.html" %}
+</div>
+{% endblock %}

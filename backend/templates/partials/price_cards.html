@@ -1,0 +1,21 @@
+{% load spbk %}
+<div class="grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+  {% for t in pool_types %}
+  <article class="flex flex-col gap-3.5 rounded-[26px] p-6 {% if t.tint == 'coral' %}bg-coral-tint{% elif t.tint == 'sand' %}bg-sand-tint{% else %}bg-aqua-tint{% endif %}">
+    <div class="flex items-baseline justify-between gap-3">
+      <h3 class="m-0 text-[26px] font-extrabold"><a href="{% url 'catalog:pool_type' t.slug %}" class="text-ink no-underline hover:underline">{{ t.name }}</a></h3>
+      {% if t.typical_size %}<span class="font-mono text-xs whitespace-nowrap text-slate">TYP. {{ t.typical_size }}</span>{% endif %}
+    </div>
+    <p class="m-0 text-base leading-normal text-slate">{{ t.blurb }}</p>
+    <div class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t-[1.5px] border-dashed border-ink/25 pt-3.5">
+      <span>
+        {% if t.price_from_kes %}<b class="font-display text-2xl">From {{ t.price_from_kes|kes }}</b>
+        {% elif t.price_on_request %}<b class="font-display text-2xl">On request</b>
+        {% else %}<b class="font-display text-xl">Free quote</b>{% endif %}
+        {% if t.build_time %}<span class="block text-sm text-slate">{{ t.build_time }}</span>{% endif %}
+      </span>
+      <a href="{% wa 'Hi SPBK! I would like to know more about: '|add:t.name %}" data-lead="price_row" data-lead-pool="{{ t.name }}" target="_blank" rel="noopener" class="btn btn-white min-h-11 px-4 text-[15px]">Ask about this</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
