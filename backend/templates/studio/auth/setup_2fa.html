@@ -1,0 +1,20 @@
+{% extends "studio/auth/base_auth.html" %}
+{% block title %}Set up 2-step login{% endblock %}
+{% block content %}
+<h1 class="m-0 mt-10 mb-2.5 text-[30px] leading-[1.05] font-extrabold tracking-tight">Set up 2-step login</h1>
+<p class="m-0 mb-5 text-base leading-normal text-mist">This keeps your website safe even if someone learns your password. It takes one minute.</p>
+<ol class="m-0 mb-5 flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-normal text-mist">
+  <li>Install an authenticator app, e.g. <b class="text-white">Google Authenticator</b> or <b class="text-white">Microsoft Authenticator</b>.</li>
+  <li>In the app, add an account and scan this code.</li>
+  <li>Type the 6-digit code the app shows.</li>
+</ol>
+<div class="mx-auto w-56 rounded-2xl bg-white p-3 text-navy [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label="QR code for your authenticator app">{{ qr|safe }}</div>
+<details class="mt-3 text-sm text-mist"><summary class="cursor-pointer py-2 text-aqua">Can’t scan? Type this key instead</summary><p class="m-0 font-mono text-base tracking-wider break-all text-white">{{ secret }}</p></details>
+<form method="post" class="mt-4 flex flex-col">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="code" class="mb-2 text-[15px] font-semibold">Code from the app</label>
+  <input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••" class="min-h-16 rounded-2xl border-2 border-aqua bg-navy-2 pl-[.4em] text-center font-mono text-[30px] font-semibold tracking-[.4em] text-white">
+  {% if error %}<p class="m-0 mt-3 rounded-xl bg-coral/20 px-4 py-3 text-[15px]" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn btn-coral mt-5 min-h-14 cursor-pointer border-0 text-[17px]">Turn on 2-step login</button>
+</form>
+{% endblock %}

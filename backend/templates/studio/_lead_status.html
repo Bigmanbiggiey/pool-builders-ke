@@ -1,0 +1,7 @@
+{% comment %}One-tap status buttons for `lead`. Each is its own POST, so no Save button.{% endcomment %}
+<form method="post" action="{% url 'studio:lead' lead.pk %}" class="grid grid-cols-3 gap-2" aria-label="Lead status">{% csrf_token %}
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for value, label in statuses %}
+  <button name="status" value="{{ value }}" aria-pressed="{% if lead.status == value %}true{% else %}false{% endif %}" class="min-h-12 cursor-pointer rounded-[14px] border-2 text-sm font-semibold {% if lead.status == value %}{% include 'studio/_status_classes.html' with s=value %}{% else %}border-[#C5D6DD] bg-white text-navy{% endif %}">{{ label }}</button>
+  {% endfor %}
+</form>

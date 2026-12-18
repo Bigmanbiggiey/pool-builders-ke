@@ -1,0 +1,38 @@
+{% extends "studio/base.html" %}
+{% block title %}Leads{% endblock %}{% block heading %}Leads{% endblock %}{% block heading2 %}Leads{% endblock %}
+{% block actions %}<a href="{% url 'studio:leads_export' %}?status={{ status }}&q={{ q|urlencode }}" class="btn min-h-11 border-2 border-[#C5D6DD] bg-white text-sm font-semibold text-navy">Export CSV</a>{% endblock %}
+{% block content %}
+<form method="get" class="mb-3 flex gap-2" role="search"><input type="hidden" name="status" value="{{ status }}">
+  <label for="lead-q" class="sr-only">Search leads</label>
+  <input id="lead-q" name="q" value="{{ q }}" placeholder="Search county, pool type, notes" class="min-h-12 flex-1 rounded-[14px] border-2 border-[#C5D6DD] bg-white px-3.5 text-base">
+  <button class="btn btn-navy min-h-12 cursor-pointer border-0 px-4 text-sm">Search</button></form>
+<nav aria-label="Filter by status" class="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap lg:mx-0 lg:flex-wrap lg:px-0">
+  {% for c in chips %}<a href="?status={{ c.value }}&q={{ q|urlencode }}" {% if c.value == status %}aria-current="true"{% endif %} class="flex min-h-10 flex-none items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold text-navy no-underline {% if c.value == status %}border-water bg-white{% else %}border-[#C5D6DD]{% endif %}">{{ c.label }} <span class="font-mono text-xs text-slate">{{ c.n }}</span></a>{% endfor %}
+</nav>
+{% if leads %}
+<div class="lg:flex lg:items-start lg:gap-5">
+  <ul class="m-0 flex list-none flex-col gap-2.5 p-0 lg:min-w-0 lg:flex-[999_1_520px] lg:gap-0 lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-rule lg:bg-white">
+    {% for l in leads %}<li>
+      <a href="{% url 'studio:lead' l.pk %}" class="block rounded-[18px] border border-rule bg-white px-4 py-3.5 text-ink no-underline lg:hidden">
+        <span class="flex items-center justify-between gap-2.5"><span class="text-[13px] text-slate">{{ l.created_at|date:"j M, H:i" }} · {{ l.get_source_display }}</span><span class="rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap {% include 'studio/_status_classes.html' with s=l.status %}">{{ l.get_status_display }}</span></span>
+        <b class="mt-1.5 block font-display text-lg">{{ l.headline }}</b>
+        <span class="mt-1 flex items-center gap-1.5 text-sm text-slate">{% include "studio/_icon.html" with name="pin" size=15 %} {{ l.county_text|default:"(not given)" }}</span></a>
+      <a href="?status={{ status }}&q={{ q|urlencode }}&lead={{ l.pk }}" class="hidden min-h-[52px] grid-cols-[110px_130px_minmax(160px,1fr)_110px_100px] items-center gap-3 border-b border-rule px-4 py-2.5 text-sm text-ink no-underline lg:grid {% if selected.pk == l.pk %}bg-aqua-tint{% else %}hover:bg-paper{% endif %}">
+        <span class="text-slate">{{ l.created_at|date:"j M, H:i" }}</span><span>{{ l.get_source_display }}</span><b class="truncate">{{ l.headline }}</b><span class="truncate">{{ l.county_text|default:"—" }}</span>
+        <span><span class="rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap {% include 'studio/_status_classes.html' with s=l.status %}">{{ l.get_status_display }}</span></span></a>
+    </li>{% endfor %}
+  </ul>
+  {% if selected %}
+  <aside aria-label="Selected lead" class="hidden flex-[1_1_320px] flex-col gap-3.5 rounded-[18px] border border-rule bg-white p-5 lg:flex">
+    <div class="flex items-center justify-between gap-2.5"><b class="font-display text-xl">{{ selected.headline }}</b><span class="text-[13px] whitespace-nowrap text-slate">{{ selected.created_at|date:"j M, H:i" }}</span></div>
+    {% include "studio/_lead_message.html" with lead=selected %}
+    {% include "studio/_label.html" with text="Status" %}
+    {% include "studio/_lead_status.html" with lead=selected back=request.get_full_path %}
+    <a href="{% url 'studio:lead' selected.pk %}" class="text-sm font-semibold">Open, add notes ›</a>
+  </aside>
+  {% endif %}
+</div>
+{% else %}
+<p class="rounded-[18px] border border-dashed border-[#C5D6DD] p-8 text-center text-[15px] text-slate">{% if status or q %}No leads match this filter.{% else %}No leads yet. They appear here as soon as someone taps a WhatsApp button on the website.{% endif %}</p>
+{% endif %}
+{% endblock %}

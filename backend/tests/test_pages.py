@@ -117,7 +117,7 @@ def test_sitemap_and_robots(client):
     sm = client.get("/sitemap.xml").content.decode()
     assert "/swimming-pool-cost-kenya/" in sm and "/pools/infinity-pool/" in sm
     robots = client.get("/robots.txt").content.decode()
-    assert "Disallow: /admin/" in robots and "Sitemap:" in robots
+    assert "Disallow: /studio/" in robots and "Sitemap:" in robots
 
 
 def test_plausible_only_when_configured(client, settings):

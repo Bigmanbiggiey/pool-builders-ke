@@ -32,6 +32,20 @@ services:
       db:
         condition: service_healthy
 
+  scheduler:
+    # Sends the daily lead digest at 07:00 Nairobi time (only when there is news).
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://spbk:${POSTGRES_PASSWORD}@db:5432/spbk
+      DJANGO_DEBUG: "0"
+      DJANGO_VITE_DEV_MODE: "0"
+    command: ["python", "manage.py", "digest_scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

@@ -2,6 +2,8 @@
 
 Written 2026-12-18. Companion to [PLAN.md](PLAN.md) (public site). Same stack: Django + React-TS islands + Postgres.
 
+**Status 2026-12-18:** phases 1–5 built (see README.md). Remaining: phone testing on real devices (Playwright at 360 px), accessibility pass, sending service + SPBK email, handover.
+
 **Decided 2026-12-18:** custom Studio · three access levels (dev team → Owner → Editor, §5a) · 2-step login · daily email digest of leads · Django admin for the dev team only.
 
 ## 1. Who uses it, and where
@@ -62,7 +64,7 @@ Rules for every screen:
 
 **Islands (React-TS, same mounting script).**
 - `PhotoUploader`: camera/gallery picker → resize on the phone to max 2400 px, WebP ~0.8 quality (typically 5 MB → ~400 KB) → upload with a progress bar and retry. Tag stage, before/after.
-- `PhotoSorter`: drag to reorder with touch support, and up/down buttons as the keyboard alternative.
+- Reordering: v1 uses ↑/↓ buttons on each photo (works by touch and keyboard, no JS needed). Drag-to-reorder is a later nice-to-have.
 - Everything else is plain Django forms (fast, works without JS).
 
 **Images (server).**

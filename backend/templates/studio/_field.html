@@ -1,0 +1,23 @@
+{% comment %}One form field: label, input, help, errors. `field` = a bound field.{% endcomment %}
+{% if field.field.widget.input_type == "checkbox" %}
+<div class="flex flex-col gap-1">
+  <label for="{{ field.id_for_label }}" class="flex min-h-11 items-start gap-3 text-[15px] leading-snug">{{ field }}<span><b class="font-semibold">{{ field.label }}</b>{% if field.help_text %}<span class="block text-sm text-slate">{{ field.help_text }}</span>{% endif %}</span></label>
+  {% for e in field.errors %}<p class="m-0 text-sm font-semibold text-[#B43A20]" role="alert">{{ e }}</p>{% endfor %}
+</div>
+{% elif field.field.widget.input_type == "radio" %}
+<fieldset class="m-0 border-0 p-0">
+  <legend class="mb-2 text-[15px] font-semibold">{{ field.label }}</legend>
+  <div class="grid grid-cols-2 gap-2">
+    {% for opt in field %}<label class="flex min-h-12 cursor-pointer items-center justify-center rounded-[14px] border-2 border-[#C5D6DD] px-3 py-2 text-center text-sm font-semibold has-[:checked]:border-water has-[:checked]:bg-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-coral">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
+  </div>
+  {% for e in field.errors %}<p class="mt-1 text-sm font-semibold text-[#B43A20]" role="alert">{{ e }}</p>{% endfor %}
+</fieldset>
+{% else %}
+<div class="flex flex-col gap-1.5">
+  <label for="{{ field.id_for_label }}" class="text-[15px] font-semibold">{{ field.label }}{% if not field.field.required %} <span class="font-normal text-slate">(optional)</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<p class="m-0 text-[13px] leading-snug text-slate">{{ field.help_text }}</p>{% endif %}
+  {% if unlock %}<p class="m-0"><span class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold {% if field.value %}bg-[#D8F5DF] text-[#1D5B2E]{% else %}bg-coral-tint text-[#B43A20]{% endif %}">{% include "studio/_icon.html" with name="eye" size=13 %} {% if field.value %}Shown on the website{% else %}{{ unlock }}{% endif %}</span></p>{% endif %}
+  {% for e in field.errors %}<p class="m-0 text-sm font-semibold text-[#B43A20]" role="alert">{{ e }}</p>{% endfor %}
+</div>
+{% endif %}

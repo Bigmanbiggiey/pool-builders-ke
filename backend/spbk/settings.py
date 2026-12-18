@@ -45,7 +45,7 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "spbk.apps.DevAdminConfig",  # Django admin, locked to the dev team (superusers)
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -61,6 +61,11 @@ INSTALLED_APPS = [
     "areas",
     "faq",
     "leads",
+    "studio",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
+    "axes",
 ]
 
 MIDDLEWARE = [
@@ -70,8 +75,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "axes.middleware.AxesMiddleware",  # must stay last
 ]
 
 ROOT_URLCONF = "spbk.urls"
@@ -87,6 +94,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.site",
+                "studio.context_processors.studio",
             ],
         },
     },
@@ -102,9 +110,14 @@ DATABASES = {
     )
 }
 
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # lockout check first
+    "django.contrib.auth.backends.ModelBackend",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -178,3 +191,51 @@ LOGGING = {
 
 # Set to 1 in production only once the firewall lets in nothing but Cloudflare.
 TRUST_CF_CONNECTING_IP = env_bool("TRUST_CF_CONNECTING_IP")
+
+
+# --- Studio (SPBK's admin) and the dev-team Django admin -----------------------------------
+LOGIN_URL = "studio:login"
+# Django admin lives at an unguessable path in production; only superusers can enter it.
+ADMIN_PATH = os.environ.get("DJANGO_ADMIN_PATH", "dev-admin/").strip("/") + "/"
+SESSION_COOKIE_AGE = 12 * 60 * 60  # Studio: 12 h, renewed while in use
+SESSION_SAVE_EVERY_REQUEST = True
+ADMIN_SESSION_AGE = 60 * 60  # Django admin: 1 h idle
+STUDIO_TRUST_DEVICE_DAYS = 30
+OTP_TOTP_ISSUER = "SPBK Studio"
+
+# Lockout: 5 wrong passwords for a username from one IP → 15 minutes.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = 0.25  # hours
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = "studio/locked_out.html"
+AXES_CLIENT_IP_CALLABLE = "studio.security.client_ip"
+
+# Email (daily lead digest, Editor invites), Django 6.1 "mailers". The console mailer prints
+# emails in the server log until a sending service (Brevo/Postmark/SES) is set up via SMTP.
+_mail_backend = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+MAILERS = {
+    "default": {
+        "BACKEND": _mail_backend,
+        "OPTIONS": (
+            {
+                "host": os.environ.get("EMAIL_HOST", ""),
+                "port": int(os.environ.get("EMAIL_PORT", "587")),
+                "username": os.environ.get("EMAIL_HOST_USER", ""),
+                "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": env_bool("EMAIL_USE_TLS", True),
+                "timeout": 20,
+            }
+            if _mail_backend.endswith("smtp.EmailBackend")
+            else {}
+        ),
+    }
+}
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "SPBK Studio <studio@poolbuilders.co.ke>")
+DIGEST_HOUR = 7  # 07:00 Africa/Nairobi
+DIGEST_EXTRA_RECIPIENTS = env_list("DIGEST_EXTRA_RECIPIENTS")
+
+# Uploaded photos: max size accepted from the phone (they are shrunk on the phone first).
+STUDIO_MAX_UPLOAD_MB = 15
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024

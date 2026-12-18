@@ -1,0 +1,8 @@
+{% extends "studio/auth/base_auth.html" %}
+{% block title %}Backup codes{% endblock %}
+{% block content %}
+<h1 class="m-0 mt-10 mb-2.5 text-[30px] leading-[1.05] font-extrabold tracking-tight">Save your backup codes</h1>
+<p class="m-0 mb-5 text-base leading-normal text-mist">If you lose your phone, each code lets you sign in once. Write them down or take a screenshot and keep it somewhere safe. <b class="text-white">You won’t see them again.</b></p>
+<ul class="m-0 grid list-none grid-cols-2 gap-2 rounded-2xl bg-white p-4 font-mono text-lg text-navy">{% for c in codes %}<li class="text-center">{{ c }}</li>{% endfor %}</ul>
+<a href="{{ next }}" class="btn btn-coral mt-6 min-h-14 text-[17px]">I’ve saved them, continue</a>
+{% endblock %}

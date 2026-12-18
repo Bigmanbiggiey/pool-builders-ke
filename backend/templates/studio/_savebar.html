@@ -1,0 +1,9 @@
+{% comment %}Sticky Save bar: above the tab bar on phones, inline on desktop.{% endcomment %}
+<div class="sticky bottom-[78px] z-30 -mx-4 mt-6 border-t border-rule bg-white/95 px-4 pt-2.5 pb-3 backdrop-blur lg:static lg:mx-0 lg:mt-8 lg:rounded-2xl lg:border lg:px-4 lg:py-3">
+  {% if note %}<p class="m-0 mb-2 text-center text-xs text-slate lg:text-left">{{ note }}</p>{% endif %}
+  <div class="flex gap-2.5 lg:justify-end">
+    {% if secondary_url %}<a href="{{ secondary_url }}" class="btn flex-1 border-2 border-[#C5D6DD] bg-white text-[15px] font-semibold text-navy lg:flex-none">{{ secondary }}</a>{% endif %}
+    {% if secondary_name %}<button type="submit" name="intent" value="{{ secondary_name }}" class="btn flex-1 cursor-pointer border-2 border-[#C5D6DD] bg-white text-[15px] font-semibold text-navy lg:flex-none">{{ secondary }}</button>{% endif %}
+    <button type="submit" {% if primary_name %}name="intent" value="{{ primary_name }}"{% endif %} class="btn btn-coral flex-[2] cursor-pointer border-0 text-base lg:flex-none">{{ primary }}</button>
+  </div>
+</div>

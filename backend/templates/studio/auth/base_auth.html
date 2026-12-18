@@ -1,0 +1,19 @@
+{% load django_vite %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B1D2C">
+<title>{% block title %}Sign in{% endblock %} · SPBK Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+{% vite_hmr_client %}{% vite_asset 'src/main.ts' %}
+</head>
+<body class="blueprint-grid min-h-screen bg-navy text-white">
+<main class="mx-auto flex min-h-screen max-w-[440px] flex-col px-6 pt-14 pb-8">
+  <div class="flex items-center gap-2.5"><span class="flex size-11 items-center justify-center rounded-[14px] bg-aqua-tint text-pool">{% include "studio/_icon.html" with name="projects" size=24 %}</span><span class="font-mono text-xs tracking-wider text-aqua">SPBK STUDIO</span></div>
+  {% if messages %}<div class="mt-6 flex flex-col gap-2" role="status">{% for m in messages %}<p class="m-0 rounded-[14px] bg-white/10 px-4 py-3 text-[15px]">{{ m }}</p>{% endfor %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

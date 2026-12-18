@@ -1,0 +1,11 @@
+{% extends "studio/base.html" %}
+{% block title %}More{% endblock %}{% block heading %}More{% endblock %}{% block heading2 %}More{% endblock %}
+{% block content %}
+<nav aria-label="More" class="flex flex-col gap-2.5">
+{% for url_name, label, icon, hint in items %}
+<a href="{% url 'studio:'|add:url_name %}" class="flex min-h-16 items-center gap-3.5 rounded-[18px] border border-rule bg-white px-4 text-ink no-underline"><span class="flex size-10 flex-none items-center justify-center rounded-xl bg-aqua-tint text-pool">{% include "studio/_icon.html" with name=icon size=20 %}</span><span class="flex-1"><b class="text-[16px]">{{ label }}</b><span class="block text-[13px] text-slate">{{ hint }}</span></span><span class="text-slate">›</span></a>
+{% endfor %}
+<a href="/" class="flex min-h-14 items-center gap-3.5 rounded-[18px] px-4 text-pool">{% include "studio/_icon.html" with name="external" size=20 %} View the website</a>
+<form method="post" action="{% url 'studio:logout' %}">{% csrf_token %}<button class="flex min-h-14 w-full cursor-pointer items-center gap-3.5 rounded-[18px] border-0 bg-transparent px-4 text-left text-[15px] font-semibold text-[#B43A20]">Sign out</button></form>
+</nav>
+{% endblock %}

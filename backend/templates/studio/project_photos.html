@@ -1,0 +1,56 @@
+{% extends "studio/base.html" %}
+{% block title %}Photos · {{ project.title }}{% endblock %}{% block heading %}Photos{% endblock %}{% block heading2 %}{{ project.title }}: photos{% endblock %}
+{% block back %}<a href="{% url 'studio:project_basics' project.pk %}" aria-label="Back to step 1" class="-ml-2.5 flex size-11 items-center justify-center text-white">{% include "studio/_icon.html" with name="back" size=22 %}</a>{% endblock %}
+{% block content %}
+{% include "studio/_wizard_steps.html" %}
+<div class="lg:flex lg:items-start lg:gap-6">
+<section class="flex flex-col gap-3.5 lg:sticky lg:top-6 lg:w-[340px] lg:flex-none">
+  {{ uploader_props|json_script:"uploader-props" }}
+  <div data-island="PhotoUploader" data-props="uploader-props">
+    <form data-fallback method="post" action="{% url 'studio:photo_upload' project.pk %}" enctype="multipart/form-data" class="flex flex-col gap-3 rounded-[18px] border-2 border-dashed border-[#9FC4DE] bg-white p-5">{% csrf_token %}
+      <label for="photos" class="font-semibold">Add photos</label>
+      <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required class="text-sm">
+      <button class="btn btn-navy min-h-12 cursor-pointer border-0 text-[15px]">Upload</button>
+    </form>
+  </div>
+  <p class="m-0 flex items-center gap-2 text-[13px] text-slate">{% include "studio/_icon.html" with name="lock" size=15 %} Location data is removed from every photo before it is saved.</p>
+</section>
+<section aria-label="Photos in this project" class="mt-5 min-w-0 flex-1 lg:mt-0">
+  <div class="mb-3 flex items-baseline justify-between gap-3">{% include "studio/_label.html" with text="Tag each photo with its stage" %}<span class="text-[13px] text-slate">{{ photos|length }} photo{{ photos|length|pluralize }}</span></div>
+  {% if photos %}
+  <ul class="m-0 grid list-none gap-2.5 p-0 xl:grid-cols-2">
+  {% for ph in photos %}
+  <li id="photo-{{ ph.pk }}" class="flex gap-3 rounded-[18px] border border-rule bg-white p-2.5">
+    <div class="relative size-[92px] flex-none overflow-hidden rounded-xl bg-[#DCE7EE] sm:size-[120px]">
+      <img src="{{ ph.image.url }}" {% if ph.srcset %}srcset="{{ ph.srcset }}" sizes="120px"{% endif %} alt="{{ ph.alt }}" loading="lazy" class="size-full object-cover">
+      {% if ph.is_before %}<span class="absolute bottom-1.5 left-1.5 rounded-md bg-[#FFF3C4] px-1.5 py-0.5 text-[10px] font-bold text-navy">BEFORE</span>{% elif ph.is_after %}<span class="absolute bottom-1.5 left-1.5 rounded-md bg-[#D8F5DF] px-1.5 py-0.5 text-[10px] font-bold text-navy">AFTER</span>{% endif %}
+    </div>
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}" class="flex gap-1.5">{% csrf_token %}<input type="hidden" name="action" value="stage">
+        <label for="stage-{{ ph.pk }}" class="sr-only">Stage of photo {{ forloop.counter }}</label>
+        <select id="stage-{{ ph.pk }}" name="stage" data-autosubmit class="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-[#C5D6DD] bg-white px-2 text-[15px]">{% for v, label in stages %}<option value="{{ v }}" {% if ph.stage == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="min-h-11 cursor-pointer rounded-xl border-0 bg-navy px-3 text-sm font-semibold text-white" data-hide-if-js>Set</button></form>
+      <div class="flex gap-1.5">
+        <form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}" class="flex-1">{% csrf_token %}<button name="action" value="before" aria-pressed="{{ ph.is_before|yesno:'true,false' }}" class="min-h-10 w-full cursor-pointer rounded-[10px] border-2 text-[13px] font-semibold text-navy {% if ph.is_before %}border-[#E0B400] bg-[#FFF3C4]{% else %}border-[#C5D6DD] bg-white{% endif %}">Before</button></form>
+        <form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}" class="flex-1">{% csrf_token %}<button name="action" value="after" aria-pressed="{{ ph.is_after|yesno:'true,false' }}" class="min-h-10 w-full cursor-pointer rounded-[10px] border-2 text-[13px] font-semibold text-navy {% if ph.is_after %}border-[#2E9B4F] bg-[#D8F5DF]{% else %}border-[#C5D6DD] bg-white{% endif %}">After</button></form>
+      </div>
+      <div class="flex items-center gap-1.5 text-[13px]">
+        <form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}">{% csrf_token %}<button name="action" value="up" aria-label="Move photo {{ forloop.counter }} up" {% if forloop.first %}disabled{% endif %} class="size-10 cursor-pointer rounded-[10px] border-2 border-[#C5D6DD] bg-white text-navy disabled:opacity-40">↑</button></form>
+        <form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}">{% csrf_token %}<button name="action" value="down" aria-label="Move photo {{ forloop.counter }} down" {% if forloop.last %}disabled{% endif %} class="size-10 cursor-pointer rounded-[10px] border-2 border-[#C5D6DD] bg-white text-navy disabled:opacity-40">↓</button></form>
+        {% if is_owner %}<form method="post" action="{% url 'studio:photo_action' project.pk ph.pk %}" class="ml-auto" data-confirm="Delete this photo? This can’t be undone.">{% csrf_token %}<button name="action" value="delete" class="min-h-10 cursor-pointer border-0 bg-transparent px-1 font-semibold text-[#B43A20]">Delete</button></form>{% endif %}
+      </div>
+    </div>
+  </li>
+  {% endfor %}
+  </ul>
+  <p class="m-0 mt-3 text-[13px] leading-snug text-slate">Pick one <b>Before</b> (the shell) and one <b>After</b> (finished) to get the slider on the project page.</p>
+  {% else %}
+  <p class="rounded-[18px] border border-dashed border-[#C5D6DD] p-8 text-center text-[15px] text-slate">No photos yet. Take them on site or choose them from your gallery.</p>
+  {% endif %}
+</section>
+</div>
+<div class="sticky bottom-[78px] z-30 -mx-4 mt-6 border-t border-rule bg-white/95 px-4 pt-2.5 pb-3 backdrop-blur lg:static lg:mx-0 lg:mt-8 lg:rounded-2xl lg:border lg:px-4 lg:py-3">
+  <p class="m-0 mb-2 text-center text-xs text-slate lg:text-left">Step 2 of 3 · {{ photos|length }} photo{{ photos|length|pluralize }}</p>
+  <div class="flex gap-2.5 lg:justify-end"><a href="{% url 'studio:project_basics' project.pk %}" class="btn flex-1 border-2 border-[#C5D6DD] bg-white text-[15px] font-semibold text-navy lg:flex-none">‹ Back</a><a href="{% url 'studio:project_publish' project.pk %}" class="btn btn-coral flex-[2] text-base lg:flex-none">Next: story ›</a></div>
+</div>
+{% endblock %}

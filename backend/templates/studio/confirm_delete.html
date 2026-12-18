@@ -1,0 +1,9 @@
+{% extends "studio/base.html" %}
+{% block title %}Delete{% endblock %}{% block heading %}Delete{% endblock %}{% block heading2 %}Delete?{% endblock %}
+{% block content %}
+<form method="post" class="max-w-[560px] rounded-[18px] border border-rule bg-white p-5">{% csrf_token %}
+  <p class="m-0 text-[17px] leading-normal">This deletes {{ thing }}. <b>It can’t be undone.</b></p>
+  <p class="m-0 mt-2 text-[15px] text-slate">To only remove it from the website, use “Take off the website” instead. It stays as a draft.</p>
+  <div class="mt-5 flex gap-2.5"><a href="{{ cancel }}" class="btn flex-1 border-2 border-[#C5D6DD] bg-white font-semibold text-navy">Cancel</a><button class="btn flex-1 cursor-pointer border-0 bg-[#B43A20] text-white">Delete</button></div>
+</form>
+{% endblock %}

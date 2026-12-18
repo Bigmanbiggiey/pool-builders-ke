@@ -1,0 +1,28 @@
+{% extends "studio/base.html" %}{% load spbk %}
+{% block title %}Prices{% endblock %}{% block heading %}Prices{% endblock %}{% block heading2 %}Prices{% endblock %}
+{% block content %}
+<p class="m-0 mb-4 max-w-[640px] text-sm leading-snug text-slate">A pool type with no price shows <b>“Free quote”</b> on the website. Prices are starting points, never a quote.</p>
+<form method="post" novalidate>{% csrf_token %}{{ formset.management_form }}
+  {% for e in formset.non_form_errors %}<p class="rounded-xl bg-coral-tint px-4 py-3 font-semibold text-[#8A2A15]" role="alert">{{ e }}</p>{% endfor %}
+  <div class="grid gap-3 md:grid-cols-2">
+  {% for form in formset %}
+  {% with t=form.instance %}
+  <fieldset class="m-0 flex flex-col gap-3 rounded-[18px] border border-rule bg-white p-4">
+    {{ form.id }}
+    <legend class="sr-only">{{ t.name }}</legend>
+    <div class="flex items-center justify-between gap-2.5"><b class="font-display text-[19px]" aria-hidden="true">{{ t.name }}</b>
+      <span class="rounded-full px-2.5 py-1 text-xs font-bold text-navy {% if t.price_on_request or t.price_from_kes %}bg-[#D8F5DF]{% else %}bg-coral-tint{% endif %}">{% if t.price_on_request %}Shows “On request”{% elif t.price_from_kes %}Shows “From {{ t.price_from_kes|kes }}”{% else %}Shows “Free quote”{% endif %}</span></div>
+    <div class="flex flex-col gap-1.5">
+      <label for="{{ form.price_from_kes.id_for_label }}" class="text-sm font-semibold">Starting price <span class="font-normal text-slate">(optional)</span></label>
+      <div class="flex min-h-[50px] items-center rounded-[14px] border-2 border-[#C5D6DD] bg-white px-3.5 focus-within:border-water"><span class="mr-2 font-mono text-slate">KSh</span><input type="text" name="{{ form.price_from_kes.html_name }}" id="{{ form.price_from_kes.id_for_label }}" value="{{ form.price_from_kes.value|default_if_none:'' }}" inputmode="numeric" autocomplete="off" placeholder="e.g. 2,500,000" data-kes class="min-w-0 flex-1 border-0 bg-transparent text-[17px] font-semibold outline-none"></div>
+      {% for e in form.price_from_kes.errors %}<p class="m-0 text-sm font-semibold text-[#B43A20]" role="alert">{{ e }}</p>{% endfor %}
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">{% include "studio/_field.html" with field=form.build_time %}{% include "studio/_field.html" with field=form.typical_size %}</div>
+    {% include "studio/_field.html" with field=form.price_on_request %}
+  </fieldset>
+  {% endwith %}
+  {% endfor %}
+  </div>
+  {% include "studio/_savebar.html" with primary="Save prices" note="Changes go live as soon as you save" %}
+</form>
+{% endblock %}

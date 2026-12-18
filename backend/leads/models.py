@@ -36,9 +36,23 @@ class Lead(models.Model):
     status = models.CharField(max_length=12, choices=STATUSES, default="new")
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    contacted_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
         return f"{self.get_source_display()} · {self.created_at:%d %b %Y %H:%M}"
+
+    @property
+    def headline(self) -> str:
+        """Short summary for lists, e.g. "L-shape · Large (10 × 5 m) · Jacuzzi, Deck"."""
+        if self.source == "designer":
+            parts = [p for p in [self.shape, self.size, ", ".join(self.extras or [])] if p]
+            return " · ".join(parts) or "Pool designer"
+        if self.pool_type:
+            return self.pool_type
+        first = (self.message_text or "").splitlines()
+        return first[0][:80] if first else self.get_source_display()

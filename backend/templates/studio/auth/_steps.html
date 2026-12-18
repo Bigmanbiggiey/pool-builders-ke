@@ -1,0 +1,4 @@
+<ol aria-label="Sign-in steps" class="m-0 mt-10 mb-4 flex list-none gap-2 p-0 text-[13px]">
+  <li class="flex items-center gap-1.5 {% if step == 1 %}font-semibold text-white{% else %}text-[#9FB4C4]{% endif %}">{% if step > 1 %}<span class="text-aqua">{% include "studio/_icon.html" with name="check" size=16 %}</span>{% endif %}Password</li>
+  <li class="{% if step == 2 %}font-semibold text-white{% else %}text-[#9FB4C4]{% endif %}">· 2-step code</li>
+</ol>

@@ -1,0 +1,16 @@
+{% extends "studio/auth/base_auth.html" %}
+{% block content %}
+{% include "studio/auth/_steps.html" with step=1 %}
+<h1 class="m-0 mb-2.5 text-[34px] leading-[1.05] font-extrabold tracking-tight">Sign in</h1>
+<p class="m-0 mb-6 text-base leading-normal text-mist">Update your website: projects, prices, details and leads.</p>
+<form method="post" class="flex flex-col gap-4">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="flex flex-col gap-1.5"><label for="username" class="text-[15px] font-semibold">Email</label>
+    <input id="username" name="username" type="email" autocomplete="username" required autofocus class="min-h-[52px] rounded-2xl border-2 border-line bg-navy-2 px-4 text-base text-white focus:border-aqua focus:outline-none"></div>
+  <div class="flex flex-col gap-1.5"><label for="password" class="text-[15px] font-semibold">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required class="min-h-[52px] rounded-2xl border-2 border-line bg-navy-2 px-4 text-base text-white focus:border-aqua focus:outline-none"></div>
+  {% if error %}<p class="m-0 rounded-xl bg-coral/20 px-4 py-3 text-[15px] text-white" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn btn-coral mt-2 min-h-14 cursor-pointer border-0 text-[17px]">Continue</button>
+</form>
+<p class="mt-auto pt-8 text-sm leading-relaxed text-[#9FB4C4]">{% include "studio/_icon.html" with name="lock" size=14 %} 5 wrong tries locks the account for 15 minutes.<br>Forgot your password? Ask the SPBK dev team to reset it.</p>
+{% endblock %}

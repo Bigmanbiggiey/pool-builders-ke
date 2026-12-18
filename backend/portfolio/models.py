@@ -25,7 +25,9 @@ class Project(models.Model):
     cover_alt = models.CharField(max_length=160, blank=True)
     featured = models.BooleanField(default=False)
     published = models.BooleanField(default=False)
+    draft_step = models.PositiveSmallIntegerField(default=1, help_text="Studio wizard step to resume at.")
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     objects = PublishedQuerySet.as_manager()
 
@@ -73,12 +75,21 @@ class ProjectImage(models.Model):
     is_before = models.BooleanField(default=False, help_text="Shell photo for before/after.")
     is_after = models.BooleanField(default=False, help_text="Finished photo for before/after.")
     order = models.PositiveSmallIntegerField(default=0)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    variants = models.JSONField(default=dict, blank=True, help_text="Smaller WebP copies by width, for srcset.")
 
     class Meta:
         ordering = ["order", "id"]
 
     def __str__(self) -> str:
         return f"{self.project} · {self.get_stage_display()}"
+
+    @property
+    def srcset(self) -> str:
+        from django.core.files.storage import default_storage
+
+        return ", ".join(f"{default_storage.url(path)} {w}w" for w, path in sorted(self.variants.items(), key=lambda kv: int(kv[0])))
 
 
 class Testimonial(models.Model):

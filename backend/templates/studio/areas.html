@@ -1,0 +1,13 @@
+{% extends "studio/base.html" %}
+{% block title %}Areas{% endblock %}{% block heading %}Areas{% endblock %}{% block heading2 %}Areas (47 counties){% endblock %}
+{% block content %}
+<form method="get" class="mb-4 flex gap-2" role="search"><label for="area-q" class="sr-only">Search counties</label>
+  <input id="area-q" name="q" value="{{ q }}" placeholder="Search a county or town" class="min-h-12 flex-1 rounded-[14px] border-2 border-[#C5D6DD] bg-white px-3.5 text-base">
+  <button class="btn btn-navy min-h-12 cursor-pointer border-0 px-4 text-sm">Search</button></form>
+<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2 xl:grid-cols-3">
+{% for c in counties %}<li><a href="{% url 'studio:county' c.pk %}" class="flex min-h-14 items-center justify-between gap-3 rounded-[16px] border border-rule bg-white px-4 py-2.5 text-ink no-underline">
+  <span><b>{{ c.name }}</b>{% if c.towns %}<span class="text-sm text-slate"> · {{ c.towns }}</span>{% endif %}<span class="block text-[13px] text-slate">{{ c.project_count }} published pool{{ c.project_count|pluralize }}</span></span>
+  <span class="flex flex-none flex-col items-end gap-1">{% if c.published %}<span class="rounded-full bg-[#D8F5DF] px-2 py-0.5 text-[11px] font-bold text-[#1D5B2E]">Has a page</span>{% endif %}{% if c.featured %}<span class="rounded-full bg-aqua-tint px-2 py-0.5 text-[11px] font-bold">On home page</span>{% endif %}</span></a></li>
+{% empty %}<li class="text-slate">No county matches “{{ q }}”.</li>{% endfor %}
+</ul>
+{% endblock %}

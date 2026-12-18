@@ -1,0 +1,28 @@
+{% extends "studio/base.html" %}
+{% block title %}Publish · {{ project.title }}{% endblock %}{% block heading %}Story &amp; publish{% endblock %}{% block heading2 %}{{ project.title }}: story &amp; publish{% endblock %}
+{% block back %}<a href="{% url 'studio:project_photos' project.pk %}" aria-label="Back to photos" class="-ml-2.5 flex size-11 items-center justify-center text-white">{% include "studio/_icon.html" with name="back" size=22 %}</a>{% endblock %}
+{% block content %}
+{% include "studio/_wizard_steps.html" %}
+<form method="post" class="lg:flex lg:items-start lg:gap-8">{% csrf_token %}
+  <div class="flex min-w-0 flex-1 flex-col gap-[18px]">
+    {% for e in form.non_field_errors %}<p class="m-0 rounded-xl bg-coral-tint px-4 py-3 font-semibold text-[#8A2A15]" role="alert">{{ e }}</p>{% endfor %}
+    {% include "studio/_field.html" with field=form.story %}
+    {% include "studio/_field.html" with field=form.tiktok_url %}
+    <div class="rounded-2xl border border-rule bg-white p-3.5">{% include "studio/_field.html" with field=form.featured %}</div>
+  </div>
+  <div class="mt-5 lg:mt-0 lg:w-[320px] lg:flex-none">
+    {% include "studio/_label.html" with text="Preview: how it looks on the website" %}
+    <div class="mt-2.5 overflow-hidden rounded-[22px] border border-rule bg-white">
+      <div class="relative aspect-[4/3] bg-[#DCE7EE]">{% if preview_photo %}<img src="{{ preview_photo.image.url }}" alt="" class="size-full object-cover">{% endif %}
+        {% if project.size_label %}<span class="absolute top-2.5 left-2.5 rounded-full bg-navy px-2.5 py-1 font-mono text-[11px] text-aqua">{{ project.size_label }}</span>{% endif %}</div>
+      <div class="px-3.5 pt-3 pb-3.5 text-sm leading-snug"><b class="font-display text-[17px]">{{ project.title }}</b><br><span class="text-slate">{{ project.county.name }} · {{ project.pool_type.name }}{% if project.weeks_on_site %} · {{ project.weeks_on_site }} weeks on site{% endif %}</span><br><span class="font-bold text-pool">I want one like this →</span></div>
+    </div>
+  </div>
+  <div class="lg:hidden"></div>
+  {% if project.published %}
+  {% include "studio/_savebar.html" with primary="Save changes" primary_name="publish" note="This project is on the website" %}
+  {% else %}
+  {% include "studio/_savebar.html" with primary="Publish to website" primary_name="publish" secondary="Save draft" secondary_name="draft" note="Step 3 of 3" %}
+  {% endif %}
+</form>
+{% endblock %}

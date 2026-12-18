@@ -1,0 +1,10 @@
+{% extends "studio/base.html" %}
+{% block title %}{{ heading|default:"Edit" }}{% endblock %}{% block heading %}{% if obj %}Edit{% else %}Add{% endif %}{% endblock %}{% block heading2 %}{% if heading %}{{ heading }}{% elif obj %}Edit {{ noun }}{% else %}Add {{ noun }}{% endif %}{% endblock %}
+{% block back %}<a href="{{ list_url }}" aria-label="Back" class="-ml-2.5 flex size-11 items-center justify-center text-white">{% include "studio/_icon.html" with name="back" size=22 %}</a>{% endblock %}
+{% block content %}
+<form method="post" class="flex max-w-[720px] flex-col gap-[18px]" novalidate>{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="m-0 rounded-xl bg-coral-tint px-4 py-3 font-semibold text-[#8A2A15]" role="alert">{{ e }}</p>{% endfor %}
+  {% for field in form %}{% include "studio/_field.html" %}{% endfor %}
+  {% include "studio/_savebar.html" with primary="Save" secondary="Cancel" secondary_url=list_url %}
+</form>
+{% endblock %}

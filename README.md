@@ -23,7 +23,13 @@ npm install
 npm run dev                                              # Vite on :5173 serves the islands to Django
 ```
 
-Admin: http://localhost:8000/admin/ (site settings, prices, projects, FAQ, counties, leads).
+**Studio** (SPBK's admin): http://localhost:8000/studio/. For local test accounts run
+`python manage.py seed_dev_studio` (debug only). It creates an Owner and an Editor with 2-step login set up
+and writes their details to `backend/dev-credentials.txt` (git-ignored).
+
+**Dev admin** (Django admin, dev team only): `/<DJANGO_ADMIN_PATH>` (default `dev-admin/` locally).
+Only superusers who have passed 2-step login can open it. Create one with `createsuperuser`, then sign in
+through `/studio/login/`, which sets up 2-step on first use.
 
 ## Checks
 
@@ -33,6 +39,19 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 CI runs the same on every push (`.github/workflows/ci.yml`).
+
+## Access levels
+
+| | Dev team (superusers) | Owner | Editor |
+|---|---|---|---|
+| Django admin | ✅ only these | ❌ | ❌ |
+| Leads, Team | ✅ | ✅ | ❌ |
+| Projects, prices, site details, FAQ, testimonials, areas | ✅ | ✅ | ✅ |
+| Delete projects/photos | ✅ | ✅ | ❌ (can unpublish) |
+
+Every account needs 2-step login (authenticator app + backup codes). 5 wrong passwords lock the account
+for 15 minutes. The daily lead digest (`send_lead_digest`, run at 07:00 by the `scheduler` service) goes to
+Owners only on days with something new. Details: [PLAN-ADMIN.md](PLAN-ADMIN.md).
 
 ## How content works
 

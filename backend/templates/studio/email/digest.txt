@@ -1,0 +1,15 @@
+{% autoescape off %}Good morning,
+
+{% if leads %}{{ leads|length }} new lead{{ leads|length|pluralize }} on {{ yesterday|date:"l j F" }}:
+{% for l in leads %}
+- {{ l.created_at|time:"H:i" }} · {{ l.get_source_display }} · {{ l.headline }}{% if l.county_text %} · {{ l.county_text }}{% endif %}{% endfor %}
+{% else %}No new leads yesterday.
+{% endif %}{% if waiting %}
+{{ waiting }} lead{{ waiting|pluralize }} still marked New after 2 days. Reply to them first.
+{% endif %}
+Open the leads: {{ studio_url }}
+{% if hidden %}
+Still hidden on your website:{% for i in hidden %}
+- {{ i.title }}: {{ i.effect }}{% endfor %}
+{% endif %}
+SPBK Studio{% endautoescape %}

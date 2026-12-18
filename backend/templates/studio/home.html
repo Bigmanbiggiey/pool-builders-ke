@@ -1,0 +1,43 @@
+{% extends "studio/base.html" %}
+{% block title %}Home{% endblock %}{% block heading %}Home{% endblock %}{% block heading2 %}Good {% now "A" as ampm %}{% if ampm == "AM" %}morning{% else %}afternoon{% endif %}, {{ request.user.first_name|default:"there" }}{% endblock %}
+{% block actions %}<a href="{% url 'studio:project_new' %}" class="btn btn-coral min-h-11 text-sm">{% include "studio/_icon.html" with name="plus" size=18 %} Add a finished pool</a>{% endblock %}
+{% block content %}
+<div class="mb-4 lg:hidden"><p class="m-0 text-sm text-slate">{% now "l j F" %}</p><h2 class="m-0 mt-1 text-[26px] font-extrabold tracking-tight">Hello, {{ request.user.first_name|default:"there" }}</h2></div>
+<div class="grid gap-3.5 lg:grid-cols-2 lg:items-start">
+  <div class="flex flex-col gap-3.5">
+    {% if is_owner %}
+    <a href="{% url 'studio:leads' %}?status=new" class="flex items-center justify-between gap-3 rounded-[20px] bg-navy p-[18px] text-white no-underline hover:text-white">
+      <span><span class="font-mono text-[11px] tracking-wider text-aqua">NEW LEADS</span>
+        <b class="block font-display text-[40px] leading-tight">{{ new_count }}</b>
+        <span class="text-sm text-mist">since yesterday · {{ new_total }} still new{% if waiting %} · {{ waiting }} waiting 2+ days{% endif %}</span></span>
+      <span class="flex-none rounded-[14px] bg-coral px-4 py-3 text-[15px] font-bold text-[#1B1B1B]">Open ›</span></a>
+    <section class="rounded-[18px] border border-rule bg-white p-4">
+      {% include "studio/_label.html" with text="This week" %}
+      {% if by_source %}<p class="m-0 mt-1 font-display text-xl font-extrabold">{{ week_total }} lead{{ week_total|pluralize }}</p>
+      <ul class="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">{% for r in by_source %}
+        <li class="flex items-center gap-2.5 text-sm"><span class="w-[110px] flex-none text-slate">{{ r.label }}</span><span class="h-2.5 flex-1 rounded-full bg-paper"><span class="block h-2.5 rounded-full bg-pool" style="width: {{ r.pct }}%"></span></span><b class="w-6 text-right font-mono">{{ r.n }}</b></li>{% endfor %}</ul>
+      {% else %}<p class="m-0 mt-2 text-[15px] text-slate">No leads in the last 7 days yet.</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if drafts %}<section class="rounded-[18px] border border-rule bg-white p-4">{% include "studio/_label.html" with text="Unfinished pools" %}
+      <ul class="m-0 mt-2 flex list-none flex-col p-0">{% for p in drafts %}<li class="border-t border-rule first:border-0"><a href="{% if p.draft_step >= 3 %}{% url 'studio:project_publish' p.pk %}{% elif p.draft_step == 2 %}{% url 'studio:project_photos' p.pk %}{% else %}{% url 'studio:project_basics' p.pk %}{% endif %}" class="flex min-h-12 items-center justify-between gap-3 py-2 text-ink no-underline"><b>{{ p.title }}</b><span class="text-sm font-bold text-pool">Continue step {{ p.draft_step }} ›</span></a></li>{% endfor %}</ul></section>{% endif %}
+  </div>
+  <div class="flex flex-col gap-3.5">
+    <section class="rounded-[18px] border border-rule bg-white p-4">
+      <div class="flex items-baseline justify-between">{% include "studio/_label.html" with text="Hidden on your site" %}{% if hidden %}<span class="text-[13px] font-bold text-[#B43A20]">{{ hidden|length }} to fix</span>{% endif %}</div>
+      {% if hidden %}<p class="m-0 mt-2 mb-1 text-sm leading-snug text-slate">These parts of the website stay hidden until you fill them in.</p>
+      <ul class="m-0 flex list-none flex-col p-0">{% for i in hidden %}<li><a href="{{ i.url }}" class="flex items-start gap-3 border-t border-rule py-3 text-ink no-underline">
+        <span class="flex size-[30px] flex-none items-center justify-center rounded-[10px] bg-coral-tint text-[#B43A20]">{% include "studio/_icon.html" with name="eye" size=16 %}</span>
+        <span class="min-w-0 flex-1"><b class="text-[15px]">{{ i.title }}</b><span class="mt-0.5 block text-[13px] leading-snug text-slate">{{ i.effect }}</span></span>
+        <span class="flex-none pt-1 text-sm font-bold text-pool">{{ i.action }} ›</span></a></li>{% endfor %}</ul>
+      {% else %}<p class="m-0 mt-2 text-[15px] text-[#1D5B2E]">Nothing is hidden. Everything on the site is filled in.</p>{% endif %}
+    </section>
+    <section class="rounded-[18px] border border-rule bg-white p-4">
+      {% include "studio/_label.html" with text=is_owner|yesno:"Recent changes,Your recent changes" %}
+      {% if changes %}<ul class="m-0 mt-2.5 flex list-none flex-col gap-2.5 p-0 text-sm leading-snug">{% for c in changes %}<li><b>{% if c.user == request.user %}You{% else %}{{ c.user.first_name|default:c.user.username|default:"Someone" }}{% endif %}</b>: {{ c.summary }} <span class="text-slate">· {{ c.created_at|timesince }} ago</span></li>{% endfor %}</ul>
+      {% else %}<p class="m-0 mt-2 text-[15px] text-slate">Nothing changed yet.</p>{% endif %}
+    </section>
+  </div>
+</div>
+<a href="{% url 'studio:project_new' %}" class="btn btn-coral mt-4 min-h-14 w-full text-base lg:hidden">{% include "studio/_icon.html" with name="plus" size=20 %} Add a finished pool</a>
+{% endblock %}

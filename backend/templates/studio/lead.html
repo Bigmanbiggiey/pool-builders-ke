@@ -1,0 +1,37 @@
+{% extends "studio/base.html" %}
+{% block title %}Lead{% endblock %}{% block heading %}Lead{% endblock %}{% block heading2 %}{{ lead.headline }}{% endblock %}
+{% block back %}<a href="{% url 'studio:leads' %}" aria-label="Back to leads" class="-ml-2.5 flex size-11 items-center justify-center text-white">{% include "studio/_icon.html" with name="back" size=22 %}</a>{% endblock %}
+{% block content %}
+<div class="mx-auto flex max-w-[640px] flex-col gap-3.5">
+  <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+    <span class="rounded-full bg-aqua-tint px-2.5 py-1">{{ lead.get_source_display }}</span>
+    {% if lead.utm_source %}<span class="rounded-full bg-[#ECEFF1] px-2.5 py-1">from {{ lead.utm_source }}</span>{% endif %}
+    {% if lead.page_url %}<span class="rounded-full bg-[#ECEFF1] px-2.5 py-1">page {{ lead.page_url }}</span>{% endif %}
+    <span class="font-normal text-slate">{{ lead.created_at|date:"l j F, H:i" }}</span>
+  </div>
+  <section class="rounded-[18px] border border-rule bg-white p-4">
+    {% include "studio/_label.html" with text="Message sent to your WhatsApp" %}
+    <div class="mt-2.5">{% include "studio/_lead_message.html" %}</div>
+    {% if first_line %}<button type="button" data-copy="{{ first_line }}" class="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] border-2 border-[#C5D6DD] bg-white text-[15px] font-semibold text-navy">{% include "studio/_icon.html" with name="copy" size=18 %} <span data-copy-label>Copy the first line to find the chat</span></button>{% endif %}
+    <p class="m-0 mt-2.5 text-[13px] leading-snug text-slate">The website never stores the visitor’s name or number. The conversation itself is in your WhatsApp.</p>
+  </section>
+  {% if lead.shape or lead.size or lead.extras or lead.pool_type or lead.county_text %}
+  <section class="rounded-[18px] border border-rule bg-white p-4">{% include "studio/_label.html" with text="What they chose" %}
+    <dl class="m-0 mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
+      {% if lead.pool_type %}<dt class="text-slate">Pool type</dt><dd class="m-0 font-semibold">{{ lead.pool_type }}</dd>{% endif %}
+      {% if lead.shape %}<dt class="text-slate">Shape</dt><dd class="m-0 font-semibold">{{ lead.shape }}</dd>{% endif %}
+      {% if lead.size %}<dt class="text-slate">Size</dt><dd class="m-0 font-semibold">{{ lead.size }}</dd>{% endif %}
+      {% if lead.extras %}<dt class="text-slate">Extras</dt><dd class="m-0 font-semibold">{{ lead.extras|join:", " }}</dd>{% endif %}
+      {% if lead.county_text %}<dt class="text-slate">Site</dt><dd class="m-0 font-semibold">{{ lead.county_text }}</dd>{% endif %}
+    </dl></section>{% endif %}
+  <section class="rounded-[18px] border border-rule bg-white p-4">{% include "studio/_label.html" with text="Status" %}
+    <div class="mt-3">{% include "studio/_lead_status.html" with back="" %}</div>
+    <p class="m-0 mt-2.5 text-[13px] text-slate">One tap saves. {% if lead.updated_by %}Last changed by {{ lead.updated_by.first_name|default:lead.updated_by.username }}, {{ lead.updated_at|timesince }} ago.{% endif %}</p></section>
+  <form method="post" class="rounded-[18px] border border-rule bg-white p-4">{% csrf_token %}
+    <label for="lead-notes" class="text-[15px] font-semibold">Notes</label>
+    <textarea id="lead-notes" name="notes" rows="4" placeholder="e.g. Called on WhatsApp, site visit Saturday 10am" class="mt-1.5 box-border w-full rounded-[14px] border-2 border-[#C5D6DD] px-3.5 py-3 text-base">{{ lead.notes }}</textarea>
+    <p class="m-0 mt-1 text-[13px] text-slate">Only the Owner and the dev team can see notes.</p>
+    <button class="btn btn-navy mt-3 min-h-12 w-full cursor-pointer border-0 text-[15px] lg:w-auto">Save notes</button>
+  </form>
+</div>
+{% endblock %}

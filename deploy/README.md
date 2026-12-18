@@ -14,9 +14,15 @@
 4. **Server.** Install Docker. Clone the repo, then `cp .env.example .env` and set:
    `DJANGO_SECRET_KEY` (long random), `DJANGO_ALLOWED_HOSTS=poolbuilders.co.ke,www.poolbuilders.co.ke`,
    `CSRF_TRUSTED_ORIGINS=https://poolbuilders.co.ke`, `SITE_URL=https://poolbuilders.co.ke`,
-   `POSTGRES_PASSWORD` (long random), `PLAUSIBLE_DOMAIN=poolbuilders.co.ke`, `SECURE_HSTS_SECONDS=31536000`.
+   `POSTGRES_PASSWORD` (long random), `PLAUSIBLE_DOMAIN=poolbuilders.co.ke`, `SECURE_HSTS_SECONDS=31536000`,
+   `DJANGO_ADMIN_PATH` (an unguessable path; share it only within the dev team), and the `EMAIL_*` settings
+   for the sending service (without them, emails are only printed in the `web`/`scheduler` logs).
 5. **Run.** `docker compose -f docker-compose.prod.yml up -d --build`
-   then `docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser`.
+   then `docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser` for each dev-team member.
+   Sign in at `/studio/login/` to set up 2-step login, then open the dev admin path.
+   **Owner account:** in the dev admin, create a user (username = their email), add it to the **Owner** group,
+   leave *staff status* and *superuser* off. They set up 2-step login on first sign-in and can invite Editors
+   from Studio → Team.
 6. **Plausible.** Add the site `poolbuilders.co.ke` in Plausible and create goals for the custom events
    **WhatsApp** and **Call** (each carries a `source` property).
 7. **Backups.** The `backup` service writes a daily `pg_dump` to `./backups` and keeps 14 days.

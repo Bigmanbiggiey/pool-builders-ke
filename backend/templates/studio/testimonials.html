@@ -1,0 +1,22 @@
+{% extends "studio/base.html" %}
+{% block title %}Testimonials{% endblock %}{% block heading %}Testimonials{% endblock %}{% block heading2 %}Testimonials &amp; clients{% endblock %}
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+<section>
+  <div class="mb-2.5 flex items-center justify-between">{% include "studio/_label.html" with text="Client quotes" %}<a href="{% url 'studio:testimonial_new' %}" class="text-sm font-bold">+ Add a quote</a></div>
+  <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
+  {% for t in items %}<li><a href="{% url 'studio:testimonial_edit' t.pk %}" class="block rounded-[18px] border border-rule bg-white px-4 py-3.5 text-ink no-underline">
+    <span class="flex items-center justify-between gap-2"><b>{{ t.name }}</b>{% if t.published %}<span class="rounded-full bg-[#D8F5DF] px-2.5 py-1 text-xs font-bold text-[#1D5B2E]">Published</span>{% elif not t.consent_given %}<span class="rounded-full bg-coral-tint px-2.5 py-1 text-xs font-bold text-[#8A2A15]">Needs consent</span>{% else %}<span class="rounded-full bg-[#FFF3C4] px-2.5 py-1 text-xs font-bold text-[#6B4E00]">Draft</span>{% endif %}</span>
+    <span class="mt-1 block text-sm text-slate">“{{ t.quote|truncatechars:90 }}”</span></a></li>
+  {% empty %}<li class="rounded-[18px] border border-dashed border-[#C5D6DD] p-6 text-center text-slate">No quotes yet. Ask happy clients at handover, and tick that they agreed.</li>{% endfor %}
+  </ul>
+</section>
+<section>
+  <div class="mb-2.5 flex items-center justify-between">{% include "studio/_label.html" with text="Named clients (“Built for”)" %}<a href="{% url 'studio:client_new' %}" class="text-sm font-bold">+ Add a client</a></div>
+  <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
+  {% for c in clients %}<li><a href="{% url 'studio:client_edit' c.pk %}" class="flex min-h-14 items-center justify-between gap-2 rounded-[18px] border border-rule bg-white px-4 text-ink no-underline"><b>{{ c.name }}</b>{% if c.permission_given %}<span class="rounded-full bg-[#D8F5DF] px-2.5 py-1 text-xs font-bold text-[#1D5B2E]">Shown</span>{% else %}<span class="rounded-full bg-coral-tint px-2.5 py-1 text-xs font-bold text-[#8A2A15]">Needs permission</span>{% endif %}</a></li>
+  {% empty %}<li class="rounded-[18px] border border-dashed border-[#C5D6DD] p-6 text-center text-slate">No named clients yet (hotels, schools, estates).</li>{% endfor %}
+  </ul>
+</section>
+</div>
+{% endblock %}

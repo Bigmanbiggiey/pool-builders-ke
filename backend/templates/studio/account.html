@@ -1,0 +1,20 @@
+{% extends "studio/base.html" %}
+{% block title %}Account{% endblock %}{% block heading %}Account{% endblock %}{% block heading2 %}Account{% endblock %}
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+<section class="rounded-[18px] border border-rule bg-white p-4">
+  <p class="m-0 text-[15px]"><b>{{ request.user.first_name|default:request.user.username }}</b> · {{ request.user.username }} · {{ role_label }}</p>
+  <h2 class="m-0 mt-4 mb-3 text-xl font-extrabold">Change password</h2>
+  <form method="post" class="flex flex-col gap-3.5" novalidate>{% csrf_token %}<input type="hidden" name="action" value="password">
+    {% for field in form %}{% include "studio/_field.html" %}{% endfor %}
+    <button class="btn btn-navy min-h-12 cursor-pointer border-0 text-[15px]">Change password</button></form>
+</section>
+<section class="rounded-[18px] border border-rule bg-white p-4">
+  <h2 class="m-0 mb-1 text-xl font-extrabold">2-step login</h2>
+  <p class="m-0 mb-3 text-[15px] leading-snug text-slate">On, with your authenticator app. You have <b class="text-ink">{{ backup_left }}</b> backup code{{ backup_left|pluralize }} left.</p>
+  <form method="post" data-confirm="Make 10 new backup codes? Your old ones will stop working.">{% csrf_token %}<input type="hidden" name="action" value="backup_codes">
+    <button class="btn min-h-12 cursor-pointer border-2 border-[#C5D6DD] bg-white text-[15px] font-semibold text-navy">Make new backup codes</button></form>
+  <p class="m-0 mt-3 text-[13px] text-slate">New phone? Ask the SPBK dev team to reset your 2-step login, then set it up again.</p>
+</section>
+</div>
+{% endblock %}

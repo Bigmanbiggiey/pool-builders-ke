@@ -1,0 +1,29 @@
+{% extends "studio/base.html" %}
+{% block title %}Team{% endblock %}{% block heading %}Team{% endblock %}{% block heading2 %}Team{% endblock %}
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+<section>
+  {% include "studio/_label.html" with text="People with access" %}
+  <ul class="m-0 mt-2.5 flex list-none flex-col gap-2.5 p-0">
+  {% for r in rows %}<li class="flex items-center justify-between gap-3 rounded-[18px] border border-rule bg-white px-4 py-3">
+    <span class="min-w-0"><b>{{ r.user.first_name|default:r.user.username }}</b>{% if r.user == request.user %} <span class="text-sm text-slate">(you)</span>{% endif %}<span class="block truncate text-sm text-slate">{{ r.user.username }} · {{ r.role }}{% if not r.user.is_active %} · disabled{% endif %}</span></span>
+    {% if r.manageable %}<form method="post" action="{% url 'studio:team_toggle' r.user.pk %}">{% csrf_token %}<button class="min-h-11 cursor-pointer rounded-xl border-2 border-[#C5D6DD] bg-white px-3 text-sm font-semibold {% if r.user.is_active %}text-[#B43A20]{% else %}text-navy{% endif %}">{% if r.user.is_active %}Disable{% else %}Enable{% endif %}</button></form>{% endif %}
+  </li>{% endfor %}
+  </ul>
+  {% if pending %}<p class="mt-3 text-sm text-slate">Waiting to accept: {% for i in pending %}{{ i.email }} ({{ i.get_role_display }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>
+<section class="rounded-[18px] border border-rule bg-white p-4">
+  <h2 class="m-0 mb-1 text-xl font-extrabold">Invite {% if can_invite_owner %}someone{% else %}an Editor{% endif %}</h2>
+  <p class="m-0 mb-4 text-sm leading-snug text-slate">Editors can add pools and photos, change prices and site details, and edit the FAQ, testimonials and areas. They can’t see leads, delete projects or manage the team.</p>
+  <form method="post" class="flex flex-col gap-3.5" novalidate>{% csrf_token %}
+    {% include "studio/_field.html" with field=form.email %}
+    {% if can_invite_owner %}<fieldset class="m-0 border-0 p-0"><legend class="mb-2 text-[15px] font-semibold">Role</legend><div class="grid grid-cols-2 gap-2">
+      <label class="flex min-h-12 cursor-pointer items-center justify-center rounded-[14px] border-2 border-[#C5D6DD] font-semibold has-[:checked]:border-water"><input type="radio" name="role" value="editor" checked class="sr-only">Editor</label>
+      <label class="flex min-h-12 cursor-pointer items-center justify-center rounded-[14px] border-2 border-[#C5D6DD] font-semibold has-[:checked]:border-water"><input type="radio" name="role" value="owner" class="sr-only">Owner</label></div></fieldset>{% endif %}
+    <button class="btn btn-coral min-h-12 cursor-pointer border-0 text-[15px]">Send invite</button>
+  </form>
+  {% if invite_link %}<div class="mt-4 rounded-xl bg-aqua-tint p-3 text-sm"><b>Invite link</b> (works once, for 48 hours):<br><span class="font-mono break-all">{{ invite_link }}</span>
+    <button type="button" data-copy="{{ invite_link }}" class="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-2 border-[#C5D6DD] bg-white px-3 font-semibold text-navy">{% include "studio/_icon.html" with name="copy" size=16 %} <span data-copy-label>Copy link</span></button></div>{% endif %}
+</section>
+</div>
+{% endblock %}

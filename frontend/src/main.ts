@@ -1,6 +1,7 @@
 import './styles/site.css'
 import type { ComponentType } from 'react'
 import { bindLeadLinks } from './lib/leads'
+import { bindStudioHelpers } from './lib/studio'
 
 /**
  * Islands: Django renders <div data-island="Name" data-props="json-script-id"> with a
@@ -16,6 +17,7 @@ const loaders: Record<string, () => Promise<Island>> = {
   ProjectPlan: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectPlan)),
   ProjectBeforeAfter: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectBeforeAfter)),
   ProjectStages: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectStages)),
+  PhotoUploader: () => import('./islands/PhotoUploader').then((m) => as(m.PhotoUploader)),
 }
 
 function readProps(el: HTMLElement): unknown {
@@ -47,4 +49,5 @@ async function mountIslands() {
 }
 
 bindLeadLinks()
+bindStudioHelpers()
 void mountIslands()

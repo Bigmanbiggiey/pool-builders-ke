@@ -1,0 +1,27 @@
+{% extends "studio/base.html" %}
+{% block title %}Site details{% endblock %}{% block heading %}Site details{% endblock %}{% block heading2 %}Site details{% endblock %}
+{% block content %}
+<form method="post" class="flex max-w-[760px] flex-col gap-6" novalidate>{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="m-0 rounded-xl bg-coral-tint px-4 py-3 font-semibold text-[#8A2A15]" role="alert">{{ e }}</p>{% endfor %}
+  <section class="flex flex-col gap-3.5">{% include "studio/_label.html" with text="Contact" %}
+    <div class="flex flex-col gap-3.5 rounded-[18px] border border-rule bg-white p-4 md:grid md:grid-cols-2">
+      {% include "studio/_field.html" with field=form.phone_display %}
+      {% include "studio/_field.html" with field=form.whatsapp_number %}
+      {% include "studio/_field.html" with field=form.email unlock="Hidden until filled: footer, contact page" %}
+      {% include "studio/_field.html" with field=form.hours %}
+      <div class="md:col-span-2">{% include "studio/_field.html" with field=form.address unlock="Hidden until filled" %}</div>
+    </div></section>
+  <section class="flex flex-col gap-3.5">{% include "studio/_label.html" with text="Trust: shown in “Why trust SPBK”" %}
+    <div class="flex flex-col gap-3.5 rounded-[18px] border border-rule bg-white p-4">
+      {% include "studio/_field.html" with field=form.nca_reg_no unlock="Hidden until filled" %}
+      <div class="grid grid-cols-2 gap-2.5">{% include "studio/_field.html" with field=form.google_rating %}{% include "studio/_field.html" with field=form.google_review_count %}</div>
+      {% include "studio/_field.html" with field=form.google_profile_url %}
+      <p class="m-0 -mt-1.5 text-[13px] text-slate">The rating only shows with both numbers and the link, so visitors can check it.</p>
+      <div class="grid grid-cols-2 gap-2.5">{% include "studio/_field.html" with field=form.warranty_years %}{% include "studio/_field.html" with field=form.warranty_note %}</div>
+    </div></section>
+  <section class="flex flex-col gap-3.5">{% include "studio/_label.html" with text="Consultation" %}
+    <div class="rounded-[18px] border border-rule bg-white p-4">{% include "studio/_field.html" with field=form.site_visit %}</div></section>
+  <p class="m-0 text-[13px] leading-snug text-slate">Changes are recorded in “Recent changes” with your name. Social links (TikTok, X) are managed by the dev team.</p>
+  {% include "studio/_savebar.html" with primary="Save details" %}
+</form>
+{% endblock %}
