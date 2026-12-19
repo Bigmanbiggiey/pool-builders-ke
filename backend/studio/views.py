@@ -251,6 +251,8 @@ def photo_action(request, pk, photo_pk):
         delete_with_variants(photo.image.name, photo.variants)
         photo.delete()
         log(request, f"Deleted a photo from “{project.title}”")
+    # Photos and captions are part of the project page: its sitemap lastmod should move too.
+    Project.objects.filter(pk=project.pk).update(updated_at=timezone.now())
     return redirect(reverse("studio:project_photos", args=[pk]) + f"#photo-{photo_pk}")
 
 
@@ -482,4 +484,10 @@ def more(request):
     if request.studio_role in OWNERS:
         items.append(("team", "Team", "users", "Invite or disable Editors"))
     items.append(("account", "Account", "user", "Password and 2-step login"))
-    return render(request, "studio/more.html", {"items": items})
+    return render(request, "studio/more.html", {"items": items, "bio_links": bio_links() if request.studio_role in OWNERS else None})
+
+
+def bio_links() -> list[tuple[str, str]]:
+    """Links for the TikTok and X bios. The UTM tags let the Leads page show which platform sent each quote."""
+    design = settings.SITE_URL + reverse("core:design")
+    return [(name, f"{design}?utm_source={source}&utm_medium=bio") for name, source in (("TikTok", "tiktok"), ("X", "x"))]

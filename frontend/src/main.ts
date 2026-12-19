@@ -1,6 +1,6 @@
 import './styles/site.css'
 import type { ComponentType } from 'react'
-import { bindLeadLinks } from './lib/leads'
+import { bindLeadLinks, rememberUtm } from './lib/leads'
 import { bindStudioHelpers } from './lib/studio'
 
 /**
@@ -62,6 +62,7 @@ function bindMenu() {
   })
 }
 
+rememberUtm(window.location.search)
 bindLeadLinks()
 bindStudioHelpers()
 bindMenu()

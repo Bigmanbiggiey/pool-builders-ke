@@ -71,6 +71,14 @@ Changes from the plan:
 
 **Done when** the Rich Results Test passes for `/`, `/faq/`, a project page and a pool-type page on staging (run by hand, results noted in the PR).
 
+**Status (2026-12-19): built on `improve/c-seo`.** Checked locally with a production build: every page's JSON-LD parses, the sitemap has `lastmod` on pool types, projects and counties, the bio-link copy button works on a 390 px phone, and a lead sent from `/` after landing on the TikTok bio link carries `utm_source=tiktok`. pytest 94 (13 new), Vitest 48 (3 new). Lighthouse unchanged (home 98 / 100 / 100 / 100). **Still to do on staging:** the Rich Results Test (it needs a public URL).
+Changes from the plan:
+- **#12:** `image` is the share image; no `logo` key yet, because there is no logo field until SPBK sends the file. `priceRange` reads "From KSh 2,500,000" from the lowest real starting price, and is left out while none is set ("on request" alone doesn't count).
+- **#13:** `updated_at` added to `PoolType` and `County` (migrations `catalog 0002`, `areas 0002`). Photo changes in the Studio (caption, stage, order, before/after, delete) now move the project's `updated_at` too, since the photos are part of its page.
+- **#14:** the project photos are one `@graph` of `ImageObject`s (with `width`/`height` when known), not one block each. `/projects/` also gets a breadcrumb.
+- **#15:** the "Other pools we build" strip already existed; added the cost-guide link, and the strip's heading now hides when there is only one active type.
+- **#16, plus a fix:** UTM tags were read only from the page where the WhatsApp tap happened, so someone arriving from a bio link on `/design/` and then going to another page lost the tag. They are now kept for the tab (`sessionStorage`; a newer tagged visit replaces them), so the bio links are really credited.
+
 ## D. Lead flow
 
 | # | Change | Detail |

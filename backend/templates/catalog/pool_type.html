@@ -14,7 +14,10 @@
     </aside>
   </div>
   {% if projects %}<h2 class="mt-16 text-3xl font-extrabold">{{ pool_type.name }}s we have built</h2>{% include "partials/project_cards.html" %}{% endif %}
+  {% if other_types %}
   <h2 class="mt-16 text-3xl font-extrabold">Other pools we build</h2>
   {% include "partials/price_cards.html" with pool_types=other_types %}
+  {% endif %}
+  <p class="mt-10 mb-0 text-[17px]"><a href="{% url 'catalog:cost_guide' %}" class="font-bold">How much does a swimming pool cost in Kenya? Read the cost guide →</a></p>
 </div>
 {% endblock %}

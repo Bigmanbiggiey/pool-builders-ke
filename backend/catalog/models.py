@@ -15,6 +15,7 @@ class PoolType(models.Model):
     tint = models.CharField(max_length=10, choices=TINTS, default="aqua")
     order = models.PositiveSmallIntegerField(default=0)
     active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["order", "name"]
