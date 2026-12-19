@@ -17,7 +17,7 @@ Why not a React single-page app with a Django API:
 | Layer | Choice |
 |---|---|
 | Pages, routing, SEO, admin/CMS | Django 5.x templates + Django admin |
-| Interactive islands | React 19 + TypeScript, built by Vite, loaded through `django-vite` (manifest) |
+| Interactive islands | React 19 API + TypeScript, built by Vite, loaded through `django-vite` (manifest). Runs on Preact via `preact/compat` since 2026-12-19 (PLAN-IMPROVEMENTS.md, phase B) |
 | Styling | Tailwind CSS 4 with E's design tokens, shared by the templates and the islands (same as `../ui-kit`) |
 | API (small) | Django REST Framework: lead logging only (plus anything an island cannot get from the page) |
 | Database | PostgreSQL 16 |

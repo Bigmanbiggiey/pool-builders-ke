@@ -1,6 +1,6 @@
 // jsdom lacks a few browser APIs the kit relies on; stub them for component tests.
 import { afterEach } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup } from '@testing-library/preact'
 
 afterEach(cleanup)
 

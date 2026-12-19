@@ -1,5 +1,29 @@
 @import "tailwindcss";
 
+/* Self-hosted fonts (no request to Google; files are hashed and cached for a year). Latin only:
+   the site is English. Variable files cover every weight the design uses. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
 /* Django templates are part of the design: compile the classes they use. */
 @source "../../../backend/templates";
 @source "../../../backend/**/templates";
@@ -25,6 +49,10 @@
   --color-whatsapp-bg: #E7DFD4;
   --color-whatsapp-bubble: #D9FDD3;
 
+  /* Where the home islands go side by side (their flex bases), for the space they reserve. */
+  --breakpoint-duo: 68.75rem;  /* 1100px: build stages, drawing beside the list */
+  --breakpoint-wide: 71.25rem; /* 1140px: designer, plan beside the controls */
+
   --font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: Inter, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -36,6 +64,14 @@
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body { @apply bg-paper font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display; }
+  /* While the web fonts load, scale the fallback to each font's cap-height so the swap doesn't
+     move text (CLS). The values are the fonts' own ratios, measured from the files, so the loaded
+     fonts render unchanged. Cap-height, not x-height: both variable fonts vary x-height by weight or
+     optical size (MVAR "xhgt"), cap-height is fixed. font-size-adjust inherits, so each family
+     sets its own value. */
+  body, .font-sans { font-size-adjust: cap-height 0.727539; }           /* Inter (1490/2048) */
+  h1, h2, h3, .font-display { font-size-adjust: cap-height 0.66; }     /* Bricolage Grotesque */
+  .font-mono, .eyebrow { font-size-adjust: cap-height 0.698; }         /* IBM Plex Mono */
   a { color: var(--color-pool); }
   a:hover { color: var(--color-navy); }
   :focus-visible { outline: 3px solid var(--color-coral); outline-offset: 2px; }
@@ -66,6 +102,15 @@
 .eyebrow-n { counter-increment: section; }
 .eyebrow-n::before { content: counter(section, decimal-leading-zero) " — "; }
 
+/* Below-the-fold sections: the browser skips their layout and paint until they come near the
+   screen (the home page is ~10,000 px tall on a phone). --cv-h is the measured content height
+   (without the section's padding: contain-intrinsic-size sizes the content box), used until
+   the real one is known; "auto" then remembers the real height. Never use above the fold. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto var(--cv-h, 800px);
+}
+
 /* Buttons */
 @utility btn {
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-bold no-underline transition-colors;
@@ -84,3 +129,13 @@ details.faq:not([open]) .faq-mark::before { content: "+"; }
 
 /* Islands replace their server-rendered fallback; avoid a flash of both. */
 [data-island][data-mounted] > [data-fallback] { display: none; }
+
+/* Reserve an island's space while its JavaScript loads, so the page below doesn't jump (CLS) and
+   links like /#e-faq land in the right place. --reserve is the smallest height the island reaches
+   in that width range, so content can only move down a little. Only when JS runs (html.js), and
+   released after 6 s in case the script never arrives, so a failed load never leaves a gap. */
+html.js .island-reserve:not([data-mounted]):not([data-failed]) {
+  min-height: var(--reserve, 0px);
+  animation: island-release 0s linear 6s forwards;
+}
+@keyframes island-release { to { min-height: 0; } }

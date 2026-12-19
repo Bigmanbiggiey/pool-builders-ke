@@ -5,7 +5,7 @@
     <h2 class="mt-2.5 mb-2.5 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">Draw your pool in 30 seconds.</h2>
     <p class="mb-10 max-w-[640px] text-lg leading-normal text-slate md:text-[19px]">Pick a shape, a size and extras. The plan redraws as you go, then goes to our WhatsApp as your free-quote request.</p>
     {{ designer_props|json_script:"designer-props" }}
-    <div data-island="PoolDesigner" data-props="designer-props">
+    <div data-island="PoolDesigner" data-props="designer-props" class="island-reserve [--reserve:1300px] md:[--reserve:1380px] lg:[--reserve:1540px] wide:[--reserve:830px]">
       <div data-fallback class="rounded-[28px] bg-white p-6 md:p-8">
         <p class="m-0 mb-4 text-lg">Tell us the shape, rough size, extras (jacuzzi, steps, lights, deck) and where the site is, and we will send you a free quote.</p>
         <a href="{% wa 'Hi SPBK! I would like a free quote for a swimming pool.' %}" data-lead="designer" target="_blank" rel="noopener" class="btn btn-coral">Message us on WhatsApp</a>

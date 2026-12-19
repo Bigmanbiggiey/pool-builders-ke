@@ -42,7 +42,8 @@ async function mountIslands() {
       createRoot(host).render(createElement(Component, readProps(el) as object))
       el.dataset.mounted = ''
     } catch (err) {
-      // The server-rendered fallback stays visible.
+      // The server-rendered fallback stays visible, without the space reserved for the island.
+      el.dataset.failed = ''
       console.error(`Island ${el.dataset.island} failed`, err)
     }
   })
