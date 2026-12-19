@@ -1,0 +1,119 @@
+# SPBK: improvement build plan
+
+_Approved 2026-12-19. Source list: [IMPROVEMENTS.md](IMPROVEMENTS.md) (item numbers below refer to it)._
+
+Same rules as the main build: nothing invented reaches the site (no prices, counts or claims that SPBK hasn't confirmed), every effect has a still version for reduced motion, low-tier phones and data saver, and every phase ends with `pytest`, `npm run lint && npm run typecheck && npm test && npm run build` green.
+
+**Changes to the list after reading the code**
+- #24 (sticky stacking stage cards) is **dropped**: the stages are already a click-through island (`BuildStages`), and a second stage pattern would compete with it.
+- #32 is **mostly done**: the Studio home already charts leads by source for the week. Only the TikTok/X/other breakdown (from `utm_source`) is new.
+- #33 is **done**: `studio/checklist.py` ("Hidden on your site") already links each missing fact to where it's added.
+- #28 (rolling counter) and #29 (play in view) **wait for content**: real counts and short clips from SPBK.
+
+## Phases
+
+| Phase | Items | Effort | Branch |
+|---|---|---|---|
+| A. Launch fixes | 1–6 | ½–1 day | `improve/a-launch-fixes` |
+| B. Speed | 7–11 | 1½–2 days | `improve/b-speed` |
+| C. SEO | 12–16 | ½ day | `improve/c-seo` |
+| D. Lead flow | 17–22 | 2–3 days | `improve/d-leads` |
+| E. Signature moments | 23, 25–27, 30 | 1½ days | `improve/e-moments` |
+| F. Studio and security | 31, 32, 34–36 | 1 day | `improve/f-hardening` |
+
+About **7–9 working days** in all. A and B first (launch blockers and speed), then D (leads), and C, E, F in any order. Each phase is one branch and one PR.
+
+---
+
+## A. Launch fixes
+
+| # | Change | Files | Test |
+|---|---|---|---|
+| 1 | Number home sections with a CSS counter instead of hard-coded "01 —". `counter-reset: section` on `main`, and `.eyebrow[data-n]::before { counter-increment: section; content: counter(section, decimal-leading-zero) " — " }`. A hidden section never renders, so the numbering stays 01–06 or 01–07 | `site.css`, `home.html`, `partials/{designer,stages,trust}.html`, cost guide if it numbers | pytest: home HTML has no literal `05 —`; Playwright check at the end of the phase reads the visible numbers in order |
+| 2 | Favicon set: `favicon.ico` (32 px), `icon.svg` (the wave mark already in `nav.html`), `apple-touch-icon.png` (180 px, navy background). Serve `/favicon.ico` through a `RedirectView` to the static file | `backend/static/icons/`, `base.html`, `core/urls.py` | pytest: `/favicon.ico` → 301 → 200 |
+| 3 | Share image: `og:image` 1200×630 + `twitter:card summary_large_image` + `og:image:alt`. A static default image built from Direction E (navy grid, pool plan with metre lines, "Your dream pool starts with one conversation.", phone number) with no invented facts. Project pages override with their finished photo's largest variant; pool-type pages use the default | `backend/static/og/default.png`, `base.html` (`{% block og_image %}`), `portfolio/detail.html` | pytest: every page in the `test_pages_render_without_placeholders` list has an absolute `og:image` URL |
+| 4 | Shared cache for the lead throttle: `DatabaseCache` (no new service). Add `createcachetable` to the container start command before gunicorn | `settings.py`, `Dockerfile`, `deploy/README.md` | pytest: throttle test runs against the DB cache (override in `conftest.py` is removed) |
+| 5 | Footer links get a 24 px+ tap area: `inline-flex min-h-6 items-center py-1` | `partials/footer.html` | Playwright: no visible link or button under 24×24 px at 390 px |
+| 6 | Designer labels readable on phones: render the "8 m"/"4 m" labels and the header line as HTML positioned over the SVG (percentages from the plan box) at 12–13 px, and shorten the header to `PLAN · NOT TO SCALE` so it stops wrapping. The SVG keeps its `aria-label` | `PoolDesigner.tsx`, `lib/designer.ts` (label positions as %) | Vitest: labels show the picked size; Playwright screenshot at 390 px |
+
+**Status 2026-12-19: built** on `improve/a-launch-fixes`. Changes from the plan: #2 serves `/favicon.ico` straight from `backend/public/` (WhiteNoise root files) instead of a redirect; #4 creates the cache table in core migration `0003` instead of a separate `createcachetable` step. The shared cache also fixes a second bug: Site settings were cached per worker, so after a Studio edit other workers served the old values for up to 5 minutes. Brand-asset sources and how to regenerate them: `tools/brand-assets/`. Still to do on staging: check the share preview with a link-preview debugger.
+
+**Done when** the home page at 390 px shows sections numbered in order, a favicon, a share preview (checked with a link-preview debugger on staging), and no tap target under 24 px.
+
+## B. Speed
+
+| # | Change | Detail |
+|---|---|---|
+| 7 | Self-host fonts | Install `@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/inter`, `@fontsource/ibm-plex-mono` (500); import only the **latin** subsets in `site.css` so Vite hashes and bundles the woff2 files (served immutable under `/static/dist/assets/`). Remove the Google Fonts `<link>`s and preconnects. Preload the Bricolage woff2 (the H1 font) with a small `{% vite_asset_url %}` lookup in `base.html`. Update the privacy page if it mentions Google |
+| 8 | Stable fallbacks | `font-size-adjust: from-font` on `body`, and `cap-height from-font` on `h1, h2`. Fallback stack stays `system-ui`. Check with fonts blocked in DevTools: no jump in the hero |
+| 9 | Preact spike, **go/no-go** | Add `preact` + `@preact/preset-vite`, alias `react`, `react-dom`, `react-dom/client` → `preact/compat` (also in Vitest). Keep `@types/react`. **Keep it only if** all island and Studio tests pass unchanged, the designer, stages, mobile bar and photo uploader behave the same in a manual check, and the JS shipped drops by ≥ 50 KB gzipped. Otherwise revert and note why in this file |
+| 10 | `content-visibility: auto` | On `#e-prices`, `#e-work`, `#e-faq` and `#e-cta` only (never the hero, designer or stages), each with `contain-intrinsic-size: auto <measured height>`. Measure the heights at 390 and 1280 px first. Then tab through the whole page with the keyboard to confirm nothing is skipped |
+| 11 | Lighthouse CI | `@lhci/cli` job in `.github/workflows/ci.yml`: build the frontend, run Django with SQLite, test `/`, `/design/`, `/swimming-pool-cost-kenya/` on the mobile profile. Fail under: performance 90, accessibility 95, SEO 95; JS budget 150 KB gzipped on `/` |
+
+**Done when** Lighthouse CI passes, the home page makes no request to Google, and (if Preact stays) the build output shows the drop.
+
+## C. SEO
+
+| # | Change | Files |
+|---|---|---|
+| 12 | `business_jsonld`: add `image` (the share image now, the logo once supplied) and `logo` when a logo field exists; `priceRange` only when at least one price is set | `core/jsonld.py`, tests |
+| 13 | `lastmod` on the project, pool-type and county sitemaps (`updated_at`; add it to `PoolType`/`County` with a migration if missing) | `core/sitemaps.py` |
+| 14 | `ItemList` of projects on `/projects/`; `ImageObject` (with `caption` from the photo's alt text) for each project photo | `portfolio/views.py`, `core/jsonld.py` |
+| 15 | "Other pools we build" strip on each pool-type page (the other active types), plus a link to the cost guide | `catalog/pool_type.html`, `catalog/views.py` |
+| 16 | A "Links for your bios" box in the Studio (Owner only) with ready-made `/design/?utm_source=tiktok&utm_medium=bio` and the X version, each with a copy button | `studio/templates/studio/more.html`, `studio/views.py` |
+
+**Done when** the Rich Results Test passes for `/`, `/faq/`, a project page and a pool-type page on staging (run by hand, results noted in the PR).
+
+## D. Lead flow
+
+| # | Change | Detail |
+|---|---|---|
+| 17 | Shareable designs | Read and write the designer state to the query string (`shape`, `size`, `x` = extras joined with `,`, plus `l`/`w` from #18) with `history.replaceState`. Unknown values fall back to the defaults. "Share this design" button: `navigator.share` when available, otherwise copy the link and show "Link copied". The server reads the same params on `/design/` so the fallback HTML and the `og:title` match ("An L-shape pool, about 8 × 4 m"). Lead `source` stays `designer`; add `shared=1` to the logged `page_url` when the page was opened from a shared link |
+| 18 | Exact metres | After a size is picked, a − / + stepper for length and width (0.5 m steps; length 2–25 m, width 2–12 m, width ≤ length). The plan scales from metres (reuse the approach in `portfolio/plan.py`), the size chip shows "custom" when changed, and the WhatsApp message says "about 9.5 × 4 m". Presets still set both values. Keyboard: the steppers are real buttons with labels ("Longer", "Shorter") and an `aria-live` readout |
+| 19 | "Opening WhatsApp…" toast | One small DOM helper in `lib/leads.ts`, called by `logLead` so every WhatsApp click gets it (islands and plain links). Text: "Opening WhatsApp… Didn't open? Call 0714 855 296" (phone from page data, not hard-coded). `role="status"`, auto-hides after 6 s, a close button, no stacking (a second click replaces it) |
+| 20 | Compact sticky header on phones | Below `md`: one 56 px row (logo mark + short name, and a "Menu" button). Use `<details>` for the menu so it works without JS; it closes when a link is picked. `position: sticky; top: 0`. Raise every `scroll-mt-4` anchor to `scroll-mt-20`. Desktop stays as it is |
+| 21 | Price cards swipe on phones | Below `md`: one row with `scroll-snap-type: x mandatory`, each card 85 % wide so the next one peeks, fading edges (`scrollability-affordance-hints` guide) and a visible "Swipe for more" hint. The cost guide keeps the grid. No JS |
+| 22 | Playful 404 | "This pool has been drained." with an SVG of an empty pool shell (blueprint style), and buttons: Design your pool, WhatsApp us, Home. Still returns 404 |
+
+**Done when** a shared link opens the same design, the custom size reaches WhatsApp text and the `Lead` row, the toast appears on every WhatsApp click, the H1 is visible in the first screen at 390 × 844, and Vitest covers 17–19.
+
+## E. Signature moments
+
+Each one is CSS-first, sits inside `@media (prefers-reduced-motion: no-preference)`, and shows its finished state otherwise.
+
+| # | Moment | How |
+|---|---|---|
+| 23 | **Shell fills with water** | Section 04 "From concrete shell to blue water." gets a side-view SVG of a pool shell above the cards. The water `rect` scales from 0 to full on a `view()` timeline as the section scrolls in (`animation-range: entry 10% cover 50%`, `transform: scaleY` from the bottom, so it runs on the compositor). Wrapped in `@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%))`; browsers without it show it full (decorative, so no JS fallback) |
+| 25 | **Page transitions** | `@view-transition { navigation: auto }` in `site.css`. Project card photo and project hero share `view-transition-name: project-<slug>` so the photo grows into the hero; everything else cross-fades. Firefox just navigates |
+| 26 | **County marquee** | A band under the hero with the 47 county names from the `County` table (already seeded), duplicated once for a seamless loop, `aria-hidden` with a visually hidden sentence "We build in all 47 counties of Kenya" for screen readers. Pauses on hover and focus |
+| 27 | **Highlighter swipe** | Coral marker stroke (`background-size` from 0 to 100 %) behind "one conversation." in the H1, once on load, 600 ms |
+| 30 | **Splash ripple** | On coral buttons: a ring that scales out and fades on `:active` (pseudo-element, `transform` + `opacity`) |
+
+**Done when** each moment is checked with reduced motion on and off, and Lighthouse performance is unchanged (±2).
+
+## F. Studio and security
+
+| # | Change |
+|---|---|
+| 31 | Test photo upload from a real iPhone (HEIC) and an Android phone on staging. If HEIC gets through unconverted, add `pillow-heif` and accept `HEIF` in `studio/images.py` |
+| 32 | Studio home: under "Leads by source", a second bar list "Where they came from" grouped by `utm_source` (TikTok / X / other / direct) |
+| 34 | Content-Security-Policy with Django's built-in CSP middleware, **report-only first**: `default-src 'self'`; `script-src 'self'` + Plausible host + nonce for the inline Plausible stub; `style-src 'self'`; `img-src 'self' data:` + media host; `connect-src 'self'` + Plausible; `frame-ancestors 'none'`. Vite's dev server needs its origin added only when `DJANGO_VITE_DEV_MODE` is on. Switch to enforcing after a week with no reports on staging |
+| 35 | Caddy: `X-Frame-Options DENY` in the shared `header` block (covers `/media/`) |
+| 36 | HSTS: keep it in Caddy (already one year), set Django's `SECURE_HSTS_SECONDS` to 0 explicitly with a comment pointing to the Caddyfile, and note it in `deploy/README.md` |
+
+**Done when** the CSP report-only header is live on staging with no violations from normal use of the site and the Studio.
+
+---
+
+## Decisions (defaults used unless you say otherwise)
+
+| Question | Default |
+|---|---|
+| Cache for the throttle | `DatabaseCache`: no new service. Move to Redis only if something else needs it |
+| Preact | Spike in phase B, kept only if the go/no-go above passes |
+| Share image | Static, made once from Direction E; swapped for one with the logo when SPBK sends it |
+| Marquee | Counties only; no client names or numbers until SPBK confirms them |
+
+## Still needed from SPBK (unchanged)
+
+Logo file, finished photos and short clips, starting prices, pool count and years in business (for #28), NCA number, Google profile. None of them block phases A–F.

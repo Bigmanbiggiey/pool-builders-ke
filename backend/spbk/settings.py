@@ -146,6 +146,9 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Files browsers expect at the site root (favicon.ico), served as-is by WhiteNoise.
+WHITENOISE_ROOT = BASE_DIR / "public"
+
 # Vite output has content hashes in its names: let browsers and Cloudflare cache it for a year.
 WHITENOISE_IMMUTABLE_FILE_TEST = lambda path, url: url.startswith("/static/dist/assets/")  # noqa: E731
 
@@ -169,7 +172,10 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Shared by every gunicorn worker (a per-process cache would multiply the lead rate limit by the
+# worker count and let workers serve stale Site settings after a Studio edit). The table is made by
+# core migration 0003, so no extra deploy step is needed.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "spbk_cache"}}
 
 PLAUSIBLE_DOMAIN = os.environ.get("PLAUSIBLE_DOMAIN", "")
 PLAUSIBLE_SCRIPT = os.environ.get("PLAUSIBLE_SCRIPT", "https://plausible.io/js/script.tagged-events.js")

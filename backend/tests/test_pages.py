@@ -130,3 +130,40 @@ def test_plan_drawing_scales_to_project_size():
     plan = plan_drawing(Decimal("10"), Decimal("5"))
     assert [l["text"] for l in plan["labels"]] == ["10 m", "5 m"]
     assert plan_drawing(None, Decimal("4")) is None
+
+
+def test_home_section_numbers_have_no_gaps(client):
+    # Numbers come from a CSS counter over the sections actually rendered: with the trust block
+    # hidden (no facts yet) there must be no hard-coded "05 —" left to skip over.
+    html = client.get("/").content.decode()
+    assert not re.search(r"\b0\d —", visible_text(html))
+    assert html.count("eyebrow-n") == 6
+    s = SiteSettings.load()
+    s.nca_reg_no = "NCA-123"
+    s.save()
+    assert client.get("/").content.decode().count("eyebrow-n") == 7
+    # The full-screen designer page has its own label, not a section number.
+    assert "eyebrow-n" not in client.get("/design/").content.decode()
+
+
+def test_favicon_and_share_tags(client):
+    assert client.get("/favicon.ico").status_code == 200
+    for url in ["/", "/faq/", "/swimming-pool-cost-kenya/"]:
+        html = client.get(url).content.decode()
+        og = re.search(r'<meta property="og:image" content="([^"]+)"', html)
+        assert og and og.group(1).startswith(("http://", "https://")) and og.group(1).endswith(".png")
+        assert '<meta name="twitter:card" content="summary_large_image">' in html
+        assert 'rel="apple-touch-icon"' in html
+
+
+def test_project_share_image_is_its_cover(client):
+    p = make_project()
+    p.cover = "projects/karen.webp"
+    p.save()
+    html = client.get("/projects/karen-family-pool/").content.decode()
+    assert re.search(r'<meta property="og:image" content="https?://[^"]+/media/projects/karen\.webp"', html)
+
+
+def test_cache_is_shared_between_workers(settings):
+    # A per-process cache would multiply the lead rate limit by the gunicorn worker count.
+    assert settings.CACHES["default"]["BACKEND"] == "django.core.cache.backends.db.DatabaseCache"

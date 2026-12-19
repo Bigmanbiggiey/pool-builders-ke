@@ -43,7 +43,7 @@
   <div class="mx-auto max-w-[1240px] px-5 md:px-10">
     <div class="mb-9 flex flex-wrap items-end justify-between gap-6">
       <div>
-        <p class="eyebrow">03 — Pools{% if any_price %} &amp; prices{% endif %}</p>
+        <p class="eyebrow eyebrow-n">Pools{% if any_price %} &amp; prices{% endif %}</p>
         <h2 class="mt-2.5 mb-0 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">A pool for every space{% if any_price %} and budget{% endif %}.</h2>
       </div>
       <p class="m-0 max-w-[400px] text-base leading-normal text-slate">{% if any_price %}Starting prices to help you plan. Not a quote: we price your site after a free consultation.{% else %}Every site is different. Ask about any of these and we price yours after a free consultation.{% endif %} <a href="{% url 'catalog:cost_guide' %}">What a pool costs in Kenya →</a></p>
@@ -56,7 +56,7 @@
   <div class="mx-auto max-w-[1240px] px-5 md:px-10">
     <div class="mb-8 flex flex-wrap items-end justify-between gap-6">
       <div>
-        <p class="eyebrow">04 — Our pools</p>
+        <p class="eyebrow eyebrow-n">Our pools</p>
         <h2 class="mt-2.5 mb-0 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">From concrete shell to blue water.</h2>
       </div>
       {% if projects %}<a href="{% url 'portfolio:list' %}" class="py-2.5 font-bold">See all our pools →</a>{% else %}<a href="{{ site.tiktok_url }}" class="py-2.5 font-bold">Watch every build on TikTok →</a>{% endif %}
@@ -69,13 +69,13 @@
 
 <section id="e-faq" class="mx-auto flex max-w-[1240px] scroll-mt-4 flex-wrap gap-14 px-5 py-24 md:px-10">
   <div class="min-w-0 flex-[1_1_380px]">
-    <p class="eyebrow">06 — Where we build</p>
+    <p class="eyebrow eyebrow-n">Where we build</p>
     <h2 class="mt-2.5 mb-3.5 text-4xl leading-[1.05] font-extrabold tracking-tight md:text-[44px]">We come to you.</h2>
     <p class="mb-5 text-[17px] leading-normal text-slate">Pools built in all 47 counties of Kenya.</p>
     {% include "partials/areas.html" %}
   </div>
   <div class="min-w-0 flex-[1_1_560px]">
-    <p class="eyebrow">07 — Questions</p>
+    <p class="eyebrow eyebrow-n">Questions</p>
     <h2 class="mt-2.5 mb-[18px] text-4xl leading-[1.05] font-extrabold tracking-tight md:text-[44px]">Before you build</h2>
     {% include "partials/faq_list.html" %}
   </div>

@@ -1,6 +1,7 @@
 import json
 
 from django import template
+from django.conf import settings
 from django.utils.safestring import mark_safe
 from django.contrib.humanize.templatetags.humanize import intcomma
 
@@ -21,6 +22,14 @@ def kes(value) -> str:
     if value in (None, ""):
         return ""
     return f"KSh {intcomma(int(value))}"
+
+
+@register.filter
+def absolute_url(url: str) -> str:
+    """A full URL for share tags: storage URLs may already be absolute (object storage) or site-relative."""
+    if not url or url.startswith(("http://", "https://")):
+        return url or ""
+    return settings.SITE_URL + url
 
 
 @register.filter

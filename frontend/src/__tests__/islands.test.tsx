@@ -47,6 +47,14 @@ describe('BuildStages', () => {
 })
 
 describe('PoolDesigner drawing', () => {
+  it('labels the plan with the picked size in metres, as readable HTML text', () => {
+    const { container } = render(<PoolDesigner whatsapp="254714855296" />)
+    fireEvent.click(screen.getByLabelText(/Large/))
+    expect(container.querySelector('[data-dim="length"]')?.textContent).toBe('10 m')
+    expect(container.querySelector('[data-dim="width"]')?.textContent).toBe('5 m')
+    expect(container.querySelector('svg text')).toBeNull()
+  })
+
   it('draws the picked extras as sized shapes', () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" />)
     // default: steps + deck → 1 deck rect + 3 step rects, all with real width/height

@@ -6,6 +6,7 @@ Build plan: `PLAN.md` (Django templates + React islands via django-vite; Django 
 Competitor research: `research/pool-builder-websites-2026-12-17.md`.
 Build started 2026-12-17: code in `backend/` + `frontend/`, how to run in `README.md`. Hosting VPS + Cloudflare, analytics Plausible.
 Admin plan: `PLAN-ADMIN.md` — decided 2026-12-18: custom mobile-first "Studio" at /studio/; access levels dev team (superusers, only ones allowed in Django admin) → Owner (full Studio) → Editor (projects, pools/prices, site details, FAQ etc.; no leads/team); 2FA for all; daily 07:00 email digest.
+Improvements: `IMPROVEMENTS.md` (36 items from a dev-toolkit audit, 2026-12-19) → build plan `PLAN-IMPROVEMENTS.md` (approved 2026-12-19, phases A–F).
 Rule in code: unconfirmed facts are empty fields / unpublished drafts and their blocks stay hidden. Never seed an invented price, number or claim.
 
 ## Design canvas

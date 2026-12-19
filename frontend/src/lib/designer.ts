@@ -115,6 +115,16 @@ export function computePlan(sel: QuoteSelection): Plan {
   }
 }
 
+/** Where the metre labels sit, as % of the plan box. They are HTML over the SVG so they keep a
+ *  readable size (12 px+) on phones, where SVG text would shrink with the drawing. */
+export function labelPositions(plan: Plan): { length: { left: number; top: number }; width: { left: number; top: number } } {
+  const dimY = plan.y + plan.h + 9
+  return {
+    length: { left: ((plan.x + plan.w / 2) / VIEW_W) * 100, top: ((dimY + 6.5) / VIEW_H) * 100 },
+    width: { left: ((plan.x + plan.w + 15.5) / VIEW_W) * 100, top: ((plan.y + plan.h / 2) / VIEW_H) * 100 },
+  }
+}
+
 export function describePlan(plan: Plan): string {
   const extras = [...plan.extras].map((e) => EXTRAS[e])
   return `Plan view: ${SHAPES[plan.shape]} pool, about ${plan.dims}${extras.length ? `, with ${extras.join(', ')}` : ''}.`

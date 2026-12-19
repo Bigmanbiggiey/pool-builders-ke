@@ -7,15 +7,15 @@
       <div class="mt-1.5">{{ site.coverage }}</div>
     </div>
     <div class="leading-relaxed">
-      Call / WhatsApp <a href="{% wa %}" data-lead="cta" target="_blank" rel="noopener" class="text-aqua">{{ site.phone_display }}</a>
+      Call / WhatsApp <a href="{% wa %}" data-lead="cta" target="_blank" rel="noopener" class="inline-flex min-h-8 items-center text-aqua">{{ site.phone_display }}</a>
       {% if site.address %}<br>{{ site.address }}{% endif %}
       {% if site.hours %}<br>{{ site.hours }}{% endif %}
-      {% if site.email %}<br><a href="mailto:{{ site.email }}" class="text-aqua">{{ site.email }}</a>{% endif %}
+      {% if site.email %}<br><a href="mailto:{{ site.email }}" class="inline-flex min-h-8 items-center text-aqua">{{ site.email }}</a>{% endif %}
     </div>
-    <div class="leading-relaxed">
-      <a href="{{ site.tiktok_url }}" class="text-aqua">TikTok @poolbuilderske</a><br>
-      <a href="{{ site.x_url }}" class="text-aqua">X @PoolbuildersKe</a><br>
-      <a href="{% url 'core:privacy' %}" class="text-aqua">Privacy</a>
-    </div>
+    <ul class="m-0 flex list-none flex-col p-0">
+      <li><a href="{{ site.tiktok_url }}" class="inline-flex min-h-8 items-center text-aqua">TikTok @poolbuilderske</a></li>
+      <li><a href="{{ site.x_url }}" class="inline-flex min-h-8 items-center text-aqua">X @PoolbuildersKe</a></li>
+      <li><a href="{% url 'core:privacy' %}" class="inline-flex min-h-8 items-center text-aqua">Privacy</a></li>
+    </ul>
   </div>
 </footer>
