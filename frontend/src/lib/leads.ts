@@ -11,6 +11,8 @@ export interface LeadPayload {
   extras?: string[]
   county_text?: string
   message_text?: string
+  /** defaults to the current path; the designer adds `?shared=1` when opened from a shared link */
+  page_url?: string
 }
 
 declare global {
@@ -32,11 +34,13 @@ export function utmParams(search: string): Record<string, string> {
 }
 
 export function buildLeadBody(lead: LeadPayload, location: Pick<Location, 'pathname' | 'search'>): string {
-  return JSON.stringify({ ...lead, page_url: location.pathname.slice(0, 300), ...utmParams(location.search) })
+  const page_url = (lead.page_url ?? location.pathname).slice(0, 300)
+  return JSON.stringify({ ...lead, page_url, ...utmParams(location.search) })
 }
 
 /** Fire-and-forget: survives the page opening WhatsApp. Never blocks the click. */
 export function logLead(lead: LeadPayload, url: string = LEAD_URL): void {
+  showWhatsAppToast()
   const body = buildLeadBody(lead, window.location)
   try {
     const blob = new Blob([body], { type: 'application/json' })
@@ -65,4 +69,98 @@ export function bindLeadLinks(root: ParentNode = document): void {
       message_text: text.slice(0, 1000),
     })
   })
+}
+
+/* ---------- "Opening WhatsApp…" toast ----------
+ * Every WhatsApp click shows it, so a visitor whose WhatsApp didn't open still has the number.
+ * base.html holds the region (with the phone number) and a live region, present from page load.
+ * The toast is a manual popover (top layer: above the sticky bars, never light-dismissed). */
+
+const TOAST_MS = 6000
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+let lastAnnouncement = ''
+
+function toastRegion(): HTMLElement {
+  let region = document.getElementById('toasts')
+  if (!region) {
+    region = Object.assign(document.createElement('div'), { id: 'toasts' })
+    region.setAttribute('role', 'region')
+    region.setAttribute('aria-label', 'Notifications')
+    document.body.append(region)
+  }
+  return region
+}
+
+function announce(region: HTMLElement, text: string): void {
+  // VoiceOver skips a message identical to the last one: a no-break space makes it differ.
+  const message = text === lastAnnouncement ? `${text}\u00A0` : text
+  lastAnnouncement = message
+  const doc = document as Document & { ariaNotify?: (m: string) => void }
+  if (typeof doc.ariaNotify === 'function') {
+    doc.ariaNotify(message)
+    return
+  }
+  const live = region.querySelector<HTMLElement>('[aria-live]')
+  if (live) {
+    live.textContent = ''
+    requestAnimationFrame(() => (live.textContent = message))
+  }
+}
+
+export function hideToast(): void {
+  clearTimeout(toastTimer)
+  const toast = document.getElementById('wa-toast')
+  if (!toast) return
+  const hadFocus = toast.contains(document.activeElement)
+  try {
+    if (toast.matches(':popover-open')) toast.hidePopover()
+  } catch {
+    // no popover support: removing it is enough
+  }
+  toast.remove()
+  if (hadFocus) returnFocus?.focus({ preventScroll: true })
+}
+
+let returnFocus: HTMLElement | null = null
+
+export function showWhatsAppToast(): void {
+  try {
+    const region = toastRegion()
+    hideToast() // one at a time: a second click replaces it
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const { phone = '', tel = '' } = region.dataset
+
+    const toast = document.createElement('div')
+    toast.id = 'wa-toast'
+    toast.className = 'toast'
+    toast.setAttribute('popover', 'manual')
+    const text = document.createElement('p')
+    const lead = Object.assign(document.createElement('strong'), { textContent: 'Opening WhatsApp…' })
+    text.append(lead)
+    if (phone && tel) {
+      const call = Object.assign(document.createElement('a'), { href: `tel:+${tel}`, textContent: phone })
+      text.append(' Didn’t open? Call ', call)
+    }
+    const close = Object.assign(document.createElement('button'), { type: 'button', textContent: '×' })
+    close.setAttribute('aria-label', 'Close')
+    close.addEventListener('click', hideToast)
+    toast.append(text, close)
+
+    // Wait while the visitor is reading or using it (focus or pointer inside).
+    const pause = () => clearTimeout(toastTimer)
+    const resume = () => {
+      if (!toast.matches(':hover') && !toast.contains(document.activeElement)) toastTimer = setTimeout(hideToast, TOAST_MS)
+    }
+    toast.addEventListener('focusin', pause)
+    toast.addEventListener('pointerenter', pause)
+    toast.addEventListener('focusout', () => setTimeout(resume))
+    toast.addEventListener('pointerleave', resume)
+
+    region.append(toast)
+    if (typeof toast.showPopover === 'function') toast.showPopover()
+    announce(region, phone ? `Opening WhatsApp… Didn’t open? Call ${phone}.` : 'Opening WhatsApp…')
+    toastTimer = setTimeout(hideToast, TOAST_MS)
+  } catch {
+    // The toast is a courtesy: never let it stop the visitor reaching WhatsApp.
+  }
 }

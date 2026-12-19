@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Design your pool | {{ site.business_name }}{% endblock %}
 {% block description %}Draw your swimming pool in 30 seconds: pick a shape, size and extras, then send it to SPBK on WhatsApp for a free quote.{% endblock %}
+{# Blocks in a child template always apply, so the "shared link?" test goes inside each one. #}
+{% block og_title %}{% if shared %}{{ shared.title }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block og_description %}{% if shared %}{% if shared.extra_labels %}With {{ shared.extra_labels|join:", " }}. {% endif %}Designed on the SPBK pool designer: draw yours and get a free quote on WhatsApp.{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block og_url %}{{ block.super }}{% if shared %}?{{ shared.query }}{% endif %}{% endblock %}
 {% block content %}
 {% include "partials/page_head.html" with heading="Design your pool" crumb="Design your pool" lead="Pick a shape, a size and extras. Send the design on WhatsApp and we reply with a free quote." %}
 {% include "partials/designer.html" with eyebrow="Pool designer" %}

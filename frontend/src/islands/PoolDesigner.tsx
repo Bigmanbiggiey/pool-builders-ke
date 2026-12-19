@@ -1,6 +1,10 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
-import { toggleOption, whatsappHref, type QuoteSelection } from '../kit'
-import { computePlan, describePlan, EXTRAS, GROUPS, INITIAL, labelPositions, readSelection, SHAPES, SIZES, VIEW_H, VIEW_W } from '../lib/designer'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { whatsappHref } from '../kit'
+import {
+  canStep, computePlan, describePlan, designQuery, dimsText, EXTRAS, labelPositions, parseDesign, presetOf,
+  shareTitle, SHAPES, sizeLabel, SIZES, stepDims, urlWithDesign, VIEW_H, VIEW_W,
+  type Design, type ExtraId, type ShapeId, type SizeId,
+} from '../lib/designer'
 import { logLead } from '../lib/leads'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
@@ -14,30 +18,81 @@ const DIM = '#66D4E8'
 const box = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x, y: b.y, width: b.w, height: b.h })
 
 export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
-  const [selection, setSelection] = useState<QuoteSelection>(INITIAL)
+  // A shared link (?shape=…&size=…&x=…) opens the same design.
+  const [{ design: initial, shared }] = useState(() => parseDesign(window.location.search))
+  const [design, setDesign] = useState<Design>(initial)
   const [location, setLocation] = useState('')
+  const [readout, setReadout] = useState('')
+  const [shareNote, setShareNote] = useState('')
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const touched = useRef(false)
   const uid = useId()
-  const plan = useMemo(() => computePlan(selection), [selection])
-  const { shape, size, extras } = readSelection(selection)
-  const extraLabels = extras.map((e) => EXTRAS[e])
-  const message = designerMessage({
-    shape: SHAPES[shape],
-    size: SIZES[size].label,
-    dims: plan.dims,
-    extras: extraLabels,
-    location,
-  })
-  const toggle = (group: string, option: string) => setSelection((s) => toggleOption(GROUPS, s, group, option))
+  const plan = useMemo(() => computePlan(design), [design])
+  const preset = presetOf(design)
+  const size = sizeLabel(design)
+  const dims = dimsText(design)
+  const extraLabels = design.extras.map((e) => EXTRAS[e])
+  const message = designerMessage({ shape: SHAPES[design.shape], size, dims, extras: extraLabels, location })
+
+  // Keep the address bar in step once the visitor changes something (a plain visit stays a plain URL).
+  useEffect(() => {
+    if (touched.current) window.history.replaceState(window.history.state, '', urlWithDesign(window.location, design))
+  }, [design])
+
+  const update = (next: (d: Design) => Design) => {
+    touched.current = true
+    setDesign(next)
+  }
+  const setShape = (shape: ShapeId) => update((d) => ({ ...d, shape }))
+  const setSize = (id: SizeId) => update((d) => ({ ...d, len: SIZES[id].len, wid: SIZES[id].wid }))
+  const toggleExtra = (id: ExtraId) =>
+    update((d) => {
+      const picked = new Set(d.extras)
+      if (picked.has(id)) picked.delete(id)
+      else picked.add(id)
+      return { ...d, extras: (Object.keys(EXTRAS) as ExtraId[]).filter((e) => picked.has(e)) }
+    })
+  const step = (dim: 'len' | 'wid', delta: number) => {
+    if (!canStep(design, dim, delta)) return
+    const next = stepDims(design, dim, delta)
+    update(() => next)
+    setReadout(`Length ${next.len} m, width ${next.wid} m`)
+  }
 
   const onSend = () =>
     logLead({
       source: 'designer',
-      shape: SHAPES[shape],
-      size: `${SIZES[size].label} (${plan.dims})`,
+      shape: SHAPES[design.shape],
+      size: `${size} (${dims})`,
       extras: extraLabels,
       county_text: location.trim().slice(0, 80),
       message_text: message,
+      ...(shared ? { page_url: `${window.location.pathname}?shared=1` } : {}),
     })
+
+  const note = (text: string, keep = false) => {
+    clearTimeout(noteTimer.current)
+    setShareNote(text)
+    if (!keep) noteTimer.current = setTimeout(() => setShareNote(''), 4000)
+  }
+  const onShare = async () => {
+    const url = `${window.location.origin}/design/?${designQuery(design)}`
+    const data = { title: 'My pool design', text: `${shareTitle(design)}. Designed on the SPBK website.`, url }
+    if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(data))) {
+      try {
+        await navigator.share(data)
+        return
+      } catch (err) {
+        if ((err as DOMException)?.name === 'AbortError') return // the visitor closed the share sheet
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      note('Link copied')
+    } catch {
+      note(`Couldn’t copy. Your link: ${url}`, true)
+    }
+  }
 
   const { x, y, w, h } = plan
   const dimY = y + h + 9
@@ -50,11 +105,11 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
         <div className="mb-3 flex justify-between gap-3 font-mono text-xs text-aqua">
           <span>PLAN · NOT TO SCALE</span>
           <span aria-hidden="true" className="hidden text-right sm:inline">
-            SPBK / {SHAPES[shape].toUpperCase()} / {SIZES[size].label.toUpperCase()}
+            SPBK / {SHAPES[design.shape].toUpperCase()} / {size.toUpperCase()}
           </span>
         </div>
         <div className="relative">
-        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(plan)} className="block h-auto w-full">
+        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
           {plan.deck && <rect {...box(plan.deck)} rx={5} fill="#EFDDC3" opacity={0.92} />}
           <path d={plan.poolPath} fill="#29B6D8" stroke="#E3F6FA" strokeWidth={0.6} />
           {plan.infinityEdge && <rect {...box(plan.infinityEdge)} rx={1.2} fill="#8FE6F5" />}
@@ -102,8 +157,10 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
         </span>
         </div>
         <figcaption className="mt-3.5 flex flex-wrap gap-2.5 text-[13px] text-mist">
-          <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[shape]}</span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5">about {plan.dims}</span>
+          <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[design.shape]}</span>
+          <span className="rounded-full bg-white/10 px-3 py-1.5" data-size-chip>
+            {size} · about {dims}
+          </span>
           <span className="rounded-full bg-white/10 px-3 py-1.5">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
         </figcaption>
       </figure>
@@ -114,7 +171,7 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
           <legend className="mb-2.5 font-bold">Shape</legend>
           <div className="grid grid-cols-2 gap-2.5">
             {Object.entries(SHAPES).map(([id, label]) => (
-              <Choice key={id} type="radio" name={`${uid}-shape`} checked={shape === id} onChange={() => toggle('shape', id)}>
+              <Choice key={id} type="radio" name={`${uid}-shape`} checked={design.shape === id} onChange={() => setShape(id as ShapeId)}>
                 {label}
               </Choice>
             ))}
@@ -124,19 +181,42 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
           <legend className="mb-2.5 font-bold">Size</legend>
           <div className="grid grid-cols-3 gap-2.5">
             {Object.entries(SIZES).map(([id, s]) => (
-              <Choice key={id} type="radio" name={`${uid}-size`} checked={size === id} onChange={() => toggle('size', id)}>
+              <Choice key={id} type="radio" name={`${uid}-size`} checked={preset === id} onChange={() => setSize(id as SizeId)}>
                 {s.label}
                 <span className="block font-mono text-xs font-medium text-slate">~{s.len} × {s.wid} m</span>
               </Choice>
             ))}
           </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            <Stepper
+              name="Length"
+              value={design.len}
+              less="Shorter"
+              more="Longer"
+              canLess={canStep(design, 'len', -0.5)}
+              canMore={canStep(design, 'len', 0.5)}
+              onStep={(delta) => step('len', delta)}
+            />
+            <Stepper
+              name="Width"
+              value={design.wid}
+              less="Narrower"
+              more="Wider"
+              canLess={canStep(design, 'wid', -0.5)}
+              canMore={canStep(design, 'wid', 0.5)}
+              onStep={(delta) => step('wid', delta)}
+            />
+          </div>
+          <p className="sr-only" aria-live="polite">
+            {readout}
+          </p>
         </fieldset>
         <fieldset className="m-0 mb-6 border-0 p-0">
           <legend className="mb-2.5 font-bold">Extras</legend>
           <div className="flex flex-wrap gap-2.5">
             {Object.entries(EXTRAS).map(([id, label]) => (
-              <Choice key={id} type="checkbox" pill checked={extras.includes(id as keyof typeof EXTRAS)} onChange={() => toggle('extras', id)}>
-                <span aria-hidden="true">{extras.includes(id as keyof typeof EXTRAS) ? '✓' : '+'}</span> {label}
+              <Choice key={id} type="checkbox" pill checked={design.extras.includes(id as ExtraId)} onChange={() => toggleExtra(id as ExtraId)}>
+                <span aria-hidden="true">{design.extras.includes(id as ExtraId) ? '✓' : '+'}</span> {label}
               </Choice>
             ))}
           </div>
@@ -177,6 +257,15 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
         >
           Not sure? Send us a photo of your garden
         </a>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button type="button" onClick={() => void onShare()} className="btn min-h-11 px-3 text-[15px] font-semibold text-pool underline-offset-4 hover:underline">
+            Share this design
+          </button>
+          {/* The feedback is its own live region, outside the button, so it is announced. */}
+          <span role="status" className="text-sm break-all text-slate">
+            {shareNote}
+          </span>
+        </div>
       </div>
     </div>
   )
@@ -206,5 +295,48 @@ function Choice({
       <input type={type} name={name} checked={checked} onChange={onChange} className="sr-only" />
       <span>{children}</span>
     </label>
+  )
+}
+
+function Stepper({
+  name,
+  value,
+  less,
+  more,
+  canLess,
+  canMore,
+  onStep,
+}: {
+  name: string
+  value: number
+  less: string
+  more: string
+  canLess: boolean
+  canMore: boolean
+  onStep: (delta: number) => void
+}) {
+  // aria-disabled, not disabled: a button that hits the limit keeps keyboard focus.
+  const btn = (label: string, sign: '−' | '+', can: boolean, delta: number) => (
+    <button
+      type="button"
+      aria-label={label}
+      aria-disabled={!can}
+      onClick={() => onStep(delta)}
+      className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl font-bold text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+    >
+      <span aria-hidden="true">{sign}</span>
+    </button>
+  )
+  return (
+    <div className="flex items-center justify-between gap-1 rounded-2xl border-2 border-[#C5D6DD] p-1">
+      {btn(less, '−', canLess, -0.5)}
+      <span className="text-center leading-tight">
+        <span className="block text-xs text-slate">{name}</span>
+        <span className="font-mono text-[15px] font-semibold" data-stepper={name.toLowerCase()}>
+          {value} m
+        </span>
+      </span>
+      {btn(more, '+', canMore, 0.5)}
+    </div>
   )
 }

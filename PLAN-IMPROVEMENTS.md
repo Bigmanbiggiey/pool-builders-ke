@@ -84,6 +84,14 @@ Changes from the plan:
 
 **Done when** a shared link opens the same design, the custom size reaches WhatsApp text and the `Lead` row, the toast appears on every WhatsApp click, the H1 is visible in the first screen at 390 × 844, and Vitest covers 17–19.
 
+**Status (2026-12-19): built on `improve/d-leads`.** All "done when" checks pass: shared links open the same design (also custom sizes), "about 9.5 × 4 m" reaches the WhatsApp text and the `Lead` row (`size` "Custom (9.5 × 4 m)", `page_url` "/design/?shared=1" from a shared link), the toast shows on every WhatsApp click, the H1 starts at 161 px on a 390 × 844 screen, and Vitest has 24 new tests (45 in all); pytest 81 (11 new). Lighthouse unchanged (home 98 / 100 / 100 / 100, CLS 0). Anchors land exactly under the sticky header (80 px) on phones.
+Changes from the plan:
+- **Menu: popover instead of `<details>`** (the `navbar` guide: one `<nav>` at every size; a popover also opens without JS, and closes on Escape or a tap outside for free). Browsers without popover show the links in the header.
+- **Plan drawn to one scale up to 10 × 5 m**, so a plunge pool looks smaller than a large one; bigger pools shrink to fit, with a minimum so 25 × 2 m stays drawable.
+- **Share link** always points at `/design/`; `og:url` carries the design so the preview keeps it, `canonical` stays plain `/design/`. The no-JS fallback names the shared design and sends the same WhatsApp text.
+- **Toast** is a manual popover in a `role="region"` (from base.html, with the phone number), announced with `ariaNotify()` or a live region; the 6 s timer pauses while it has focus or the pointer.
+- **Fixed a phase B bug:** `content-visibility: auto` contains styles, which scoped the section counter (prices read "01"). Deferred sections now count on themselves, and the FAQ/areas section (two numbers) is no longer deferred. A test keeps one number per deferred section.
+
 ## E. Signature moments
 
 Each one is CSS-first, sits inside `@media (prefers-reduced-motion: no-preference)`, and shows its finished state otherwise.

@@ -1,5 +1,6 @@
 {% load spbk %}
-<div class="grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+{# swipe=True (home): below md the cards become one swipeable row (.price-swipe in site.css). #}
+<div class="{% if swipe %}price-swipe {% endif %}grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
   {% for t in pool_types %}
   <article class="flex flex-col gap-3.5 rounded-[26px] p-6 {% if t.tint == 'coral' %}bg-coral-tint{% elif t.tint == 'sand' %}bg-sand-tint{% else %}bg-aqua-tint{% endif %}">
     <div class="flex items-baseline justify-between gap-3">
@@ -19,3 +20,4 @@
   </article>
   {% endfor %}
 </div>
+{% if swipe and pool_types|length > 1 %}<p class="mt-3 mb-0 font-mono text-xs text-slate md:hidden" aria-hidden="true">Swipe for more →</p>{% endif %}
