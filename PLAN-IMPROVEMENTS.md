@@ -114,6 +114,15 @@ Each one is CSS-first, sits inside `@media (prefers-reduced-motion: no-preferenc
 
 **Done when** each moment is checked with reduced motion on and off, and Lighthouse performance is unchanged (±2).
 
+**Status (2026-12-19): built on `improve/e-moments`.** Each moment was checked in Chromium at 390 px and 1280 px with motion on, with reduced motion, and as a "lite" device (data saver): with motion on, the water rises from empty to full as the section scrolls in, the marquee moves and pauses, the marker draws once, and the ripple spreads on release; in both still versions nothing moves and each shows its finished state. Lighthouse unchanged (home 98 / 100 / 100 / 100, LCP 2.1 s, CLS 0). pytest 102 (8 new), Vitest 52 (4 new).
+Changes from the plan:
+- **"Lite" devices:** a line in `base.html`'s first script adds `html.lite` for data saver, 2G, or 2 GB RAM / 2 cores or less. Every moment treats it like reduced motion (the rule at the top of this plan); page transitions run with no animation there.
+- **#23** sits in section 04 above the cards as planned; the water `rect` is clipped to the shell, so its flat surface rises from the deep end. The section's reserved height (`--cv-h`) grew by the figure: 140 px on phones, 172 px from `md`.
+- **#25:** the card's morph name is set from script at `pageswap` (and on the way back at `pagereveal`), on the one tapped card only, never as an inline `style` in the HTML, so the CSP in phase F needs no `unsafe-inline` for styles. The project page waits for its photo with `<link rel="expect" blocking="render">`; the photo is cropped, not squashed, between the 4:5 card and the wide hero. A test checks that public pages have no inline styles.
+- **#26** has a pause button as well as pausing on hover and focus (WCAG 2.2.2: anything that moves for more than 5 seconds needs a way to stop it). The button shows only when the band moves. The names come from the `County` table (all 47).
+- **#27:** the marker is a stroke under the words (0.11 em), not a full highlight, so the aqua words keep their contrast on navy.
+- **#30:** the ring snaps in while pressed and spreads out as the button is released (a CSS transition, so a quick tap still shows it). In the still versions the ring shows while pressed, with no motion.
+
 ## F. Studio and security
 
 | # | Change |

@@ -39,6 +39,7 @@ def home(request):
         "testimonials": content.testimonials(),
         "clients": content.named_clients(),
         "counties": content.featured_counties(),
+        "county_names": content.county_names(),
         "faqs": faq_list,
         "designer_props": designer_props(site),
         "stages_props": stages_props(stage_list),

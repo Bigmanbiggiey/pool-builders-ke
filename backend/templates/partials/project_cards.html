@@ -3,7 +3,7 @@
 <div class="grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
   {% for p in projects %}
   <article class="overflow-hidden rounded-[26px] border border-rule bg-white">
-    <a href="{{ p.get_absolute_url }}" class="relative block aspect-[4/5] bg-[#DCE7EE]">
+    <a href="{{ p.get_absolute_url }}" class="relative block aspect-[4/5] bg-[#DCE7EE]" data-vt-photo>
       {% if p.cover %}<img src="{{ p.cover.url }}" alt="{{ p.cover_alt|default:p.title }}" loading="lazy" class="size-full object-cover">{% endif %}
       {% if p.size_label %}<span class="absolute top-3 left-3 rounded-full bg-navy px-2.5 py-1.5 font-mono text-xs text-aqua">{{ p.size_label }}</span>{% endif %}
     </a>

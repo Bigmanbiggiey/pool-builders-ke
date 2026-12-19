@@ -1,6 +1,7 @@
 import './styles/site.css'
 import type { ComponentType } from 'react'
 import { bindLeadLinks, rememberUtm } from './lib/leads'
+import { bindCountyBand, bindProjectMorph } from './lib/moments'
 import { bindStudioHelpers } from './lib/studio'
 
 /**
@@ -66,4 +67,6 @@ rememberUtm(window.location.search)
 bindLeadLinks()
 bindStudioHelpers()
 bindMenu()
+bindCountyBand()
+bindProjectMorph()
 void mountIslands()

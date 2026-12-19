@@ -120,7 +120,7 @@ main > .cv-auto:has(.eyebrow-n) { counter-increment: section; }
 @utility btn {
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-bold no-underline transition-colors;
 }
-@utility btn-coral { @apply bg-coral text-[#1B1B1B] hover:bg-[#ff8166] hover:text-[#1B1B1B]; }
+@utility btn-coral { @apply relative bg-coral text-[#1B1B1B] hover:bg-[#ff8166] hover:text-[#1B1B1B]; }
 @utility btn-navy { @apply bg-navy text-white hover:bg-navy-2 hover:text-white; }
 @utility btn-white { @apply bg-white text-navy hover:bg-aqua-tint hover:text-navy; }
 @utility btn-ghost { @apply border-[1.5px] border-[#5E7C93] text-white hover:border-aqua hover:text-white; }
@@ -276,3 +276,120 @@ html.js .island-reserve:not([data-mounted]):not([data-failed]) {
   .toast { transition: opacity .2s, translate .2s; }
   @starting-style { .toast { opacity: 0; translate: 0 .5rem; } }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Signature moments (PLAN-IMPROVEMENTS.md phase E). Each one moves only with motion allowed and
+   not on "lite" devices (data saver, 2G, low-end phones: set in base.html); otherwise it shows
+   its finished state. Only transform, translate, scale and opacity animate, except the marker's
+   one-off background-size. :where() keeps the gates at zero specificity.
+   --------------------------------------------------------------------------------------------- */
+
+/* #27 Highlighter swipe: a coral marker stroke under "one conversation.", drawn once on load. */
+.marker {
+  background: linear-gradient(var(--color-coral), var(--color-coral)) no-repeat 0 92% / 100% .11em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not(.lite)) .marker { animation: marker-swipe .6s .3s cubic-bezier(.3, .7, .2, 1) both; }
+}
+@keyframes marker-swipe { from { background-size: 0% .11em; } }
+
+/* #26 County marquee: two copies of the list slide left by one copy's width, so it loops. */
+.county-band {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: .5rem 1.25rem 0;
+}
+@media (width >= 48rem) { .county-band { padding-inline: 2.5rem; } }
+.county-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+.county-track { display: flex; width: max-content; }
+.county-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 500 .8125rem/1 var(--font-mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--color-slate);
+}
+.county-list li { padding-block: .875rem; white-space: nowrap; }
+.county-list li::after { content: "·"; padding-inline: .875rem; color: var(--color-coral); }
+.county-pause { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root.js:not(.lite)) .county-track { animation: county-scroll 180s linear infinite; }
+  .county-band:is(:hover, :focus-within, [data-paused]) .county-track { animation-play-state: paused; }
+  :where(:root.js:not(.lite)) .county-pause {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border: 1.5px solid var(--color-rule);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-navy);
+    cursor: pointer;
+  }
+  .county-pause:hover { border-color: var(--color-water); }
+}
+.county-pause[aria-pressed="true"] .icon-pause,
+.county-pause:not([aria-pressed="true"]) .icon-play { display: none; }
+@keyframes county-scroll { to { translate: -50% 0; } }
+
+/* #23 Shell fills with water: the water rises from the bottom as the figure scrolls into view. */
+.fill-water { transform-box: fill-box; transform-origin: 50% 100%; }
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(:root:not(.lite)) .fill-figure { view-timeline: --fill block; }
+    :where(:root:not(.lite)) .fill-water {
+      animation: fill-up linear both;
+      /* after the shorthand, or it resets them */
+      animation-timeline: --fill;
+      animation-range: entry 10% cover 50%;
+    }
+  }
+}
+@keyframes fill-up { from { transform: scaleY(0); } }
+
+/* #30 Splash ripple: pressing a coral button shows a ring; letting go, it spreads out and fades.
+   (Pressed: the ring snaps in with no transition; released: it transitions back out.) */
+.btn-coral::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--color-coral);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not(.lite)) .btn-coral::after {
+    scale: 1.08 1.45;
+    transition: scale .55s cubic-bezier(.2, .7, .2, 1), opacity .55s ease-out;
+  }
+}
+.btn-coral:active::after { opacity: .9; scale: 1; transition: none; }
+
+/* #25 Page transitions: pages cross-fade; a project card's photo grows into the project photo
+   (the card gets the name from lib/moments.ts). Browsers without cross-document transitions
+   just navigate. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.vt-project-photo { view-transition-name: project-photo; }
+::view-transition-group(project-photo) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+/* the card is 4:5 and the project photo is wide: crop, don't squash */
+::view-transition-old(project-photo),
+::view-transition-new(project-photo) { height: 100%; object-fit: cover; }
+html.lite::view-transition-group(*),
+html.lite::view-transition-old(*),
+html.lite::view-transition-new(*) { animation: none; }
