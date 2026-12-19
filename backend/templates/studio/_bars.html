@@ -1,0 +1,7 @@
+{% comment %}
+A bar list: one row per item, label · bar · count. The bar is SVG with a width attribute (not a
+style attribute), so the page passes a strict Content-Security-Policy. The text beside each bar
+carries the numbers; the bar only shows proportion. rows: [{label, n, pct}]
+{% endcomment %}
+<ul class="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">{% for r in rows %}
+  <li class="flex items-center gap-2.5 text-sm"><span class="w-[110px] flex-none text-slate">{{ r.label }}</span><svg class="h-2.5 min-w-0 flex-1" aria-hidden="true"><title>{{ r.label }}: {{ r.n }}</title><rect width="100%" height="100%" rx="5" class="fill-paper"/><rect width="{{ r.pct }}%" height="100%" rx="5" class="fill-pool"/></svg><b class="w-6 text-right font-mono">{{ r.n }}</b></li>{% endfor %}</ul>

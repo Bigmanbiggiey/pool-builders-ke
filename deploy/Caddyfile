@@ -27,8 +27,13 @@ poolbuilders.co.ke {
 		reverse_proxy web:8000
 	}
 
+	# Security headers for every response, /media/ included (Django never sees those requests).
+	# defer: applied after the app's response, replacing any header Django also sends, so none is
+	# ever sent twice. HSTS lives only here (Django's SECURE_HSTS_SECONDS stays 0).
 	header {
+		defer
 		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options DENY
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"

@@ -14,8 +14,10 @@
     <section class="rounded-[18px] border border-rule bg-white p-4">
       {% include "studio/_label.html" with text="This week" %}
       {% if by_source %}<p class="m-0 mt-1 font-display text-xl font-extrabold">{{ week_total }} lead{{ week_total|pluralize }}</p>
-      <ul class="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">{% for r in by_source %}
-        <li class="flex items-center gap-2.5 text-sm"><span class="w-[110px] flex-none text-slate">{{ r.label }}</span><span class="h-2.5 flex-1 rounded-full bg-paper"><span class="block h-2.5 rounded-full bg-pool" style="width: {{ r.pct }}%"></span></span><b class="w-6 text-right font-mono">{{ r.n }}</b></li>{% endfor %}</ul>
+      {% include "studio/_bars.html" with rows=by_source %}
+      <h3 class="m-0 mt-5 font-mono text-[11px] font-normal tracking-wider text-slate">WHERE THEY CAME FROM</h3>
+      {% include "studio/_bars.html" with rows=by_origin %}
+      <p class="m-0 mt-2 text-[13px] leading-snug text-slate">From the links in your bios (More › Links for your bios). “Direct” means no tagged link: a shared link, a search or someone typing the address.</p>
       {% else %}<p class="m-0 mt-2 text-[15px] text-slate">No leads in the last 7 days yet.</p>{% endif %}
     </section>
     {% endif %}

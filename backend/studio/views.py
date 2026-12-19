@@ -50,13 +50,14 @@ def home(request):
         new = Lead.objects.filter(status="new")
         by_source = (Lead.objects.filter(created_at__gte=week_ago).values("source").annotate(n=Count("id")).order_by("-n"))
         labels = dict(Lead.SOURCES)
-        peak = max([r["n"] for r in by_source], default=1)
+        by_origin = Lead.objects.filter(created_at__gte=week_ago).values("utm_source").annotate(n=Count("id"))
         ctx.update(
             new_count=new.filter(created_at__gte=now - timedelta(days=1)).count(),
             new_total=new.count(),
             waiting=new.filter(created_at__lt=now - timedelta(days=2)).count(),
             week_total=sum(r["n"] for r in by_source),
-            by_source=[{"label": labels.get(r["source"], r["source"]), "n": r["n"], "pct": round(r["n"] / peak * 100)} for r in by_source],
+            by_source=bar_rows([(labels.get(r["source"], r["source"]), r["n"]) for r in by_source]),
+            by_origin=bar_rows(origin_counts(by_origin)),
         )
         changes = ChangeLog.objects.select_related("user")[:6]
     else:
@@ -64,6 +65,25 @@ def home(request):
     ctx["changes"] = changes
     ctx["drafts"] = Project.objects.filter(published=False).order_by("-updated_at")[:3]
     return render(request, "studio/home.html", ctx)
+
+
+ORIGINS = [("TikTok", {"tiktok"}), ("X", {"x", "twitter"})]
+
+
+def origin_counts(rows) -> list[tuple[str, int]]:
+    """Leads grouped by utm_source: TikTok, X, Other (any other tag), Direct (no tag). Empty groups left out."""
+    totals = {"TikTok": 0, "X": 0, "Other": 0, "Direct": 0}
+    for r in rows:
+        tag = (r["utm_source"] or "").strip().lower()
+        name = "Direct" if not tag else next((n for n, tags in ORIGINS if tag in tags), "Other")
+        totals[name] += r["n"]
+    return sorted(((k, v) for k, v in totals.items() if v), key=lambda kv: -kv[1])
+
+
+def bar_rows(counts: list[tuple[str, int]]) -> list[dict]:
+    """Rows for studio/_bars.html; bars are relative to the largest, never thinner than a dot."""
+    peak = max((n for _, n in counts), default=1)
+    return [{"label": label, "n": n, "pct": max(4, round(n / peak * 100))} for label, n in counts]
 
 
 # --- Leads (Owner + dev team) ------------------------------------------------------------------

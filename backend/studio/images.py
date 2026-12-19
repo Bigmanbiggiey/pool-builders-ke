@@ -23,10 +23,28 @@ def _webp(img: Image.Image, quality: int = 82) -> bytes:
     return out.getvalue()
 
 
+HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1", b"heif"}
+HEIF_MESSAGE = ("That’s a HEIC photo, a format we can’t read yet. Take photos as JPG instead: on iPhone, "
+                "Settings › Camera › Formats › Most Compatible; on Samsung, turn off “High efficiency pictures” "
+                "in the camera settings.")
+
+
+def is_heif(upload) -> bool:
+    """HEIC/HEIF files start with an ISO box: size(4) + b"ftyp" + brand(4)."""
+    head = upload.read(12)
+    upload.seek(0)
+    return head[4:8] == b"ftyp" and head[8:12] in HEIF_BRANDS
+
+
 def process_upload(upload, folder: str = "projects/stages") -> dict:
     """Returns {"name", "width", "height", "variants"} for a stored, cleaned WebP."""
     if upload.size > settings.STUDIO_MAX_UPLOAD_MB * 1024 * 1024:
         raise ValidationError(f"That photo is bigger than {settings.STUDIO_MAX_UPLOAD_MB} MB.")
+    # Phones normally hand the browser a JPG, and the uploader re-encodes on the phone; a HEIC only
+    # arrives when the browser can't decode it (Chrome on some Androids). Say exactly what to do.
+    # If staging tests show HEIC getting through often, add pillow-heif instead (PLAN-IMPROVEMENTS #31).
+    if is_heif(upload):
+        raise ValidationError(HEIF_MESSAGE)
     try:
         src = Image.open(upload)
         src.load()
