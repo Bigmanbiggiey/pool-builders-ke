@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Design } from '../../lib/designer'
 import { TURNS, VIEWS, type CameraView } from '../../lib/pool3d/camera'
 import { createPoolScene, type Label, type PoolScene, type Spot } from '../../lib/pool3d/scene'
+import { nearestTime, TIMES } from '../../lib/pool3d/sky'
 
 export interface Pool3DProps {
   design: Design
@@ -15,6 +16,12 @@ const LABEL_PAD = 6
 const TURN_STEP = 20
 /** Degrees of turn per pixel dragged. */
 const DRAG_RATE = 0.4
+/** A press that moves less than this, and lets go quickly, is a tap (ripples the water). */
+const TAP_PX = 6
+const TAP_MS = 350
+const NOON = TIMES[1].hour
+const NIGHT = TIMES[3].hour
+const hasLights = (d: Design) => d.extras.includes('lights')
 
 /** The 3D view. Its own chunk (with Three.js): the designer loads it with import() after the 3D tap.
  *  The canvas is hidden from screen readers; the figure around it carries the description. */
@@ -30,6 +37,11 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
   const [view, setView] = useState<CameraView>('corner')
   const [spot, setSpot] = useState<Spot['id'] | null>(null)
   const [spotList, setSpotList] = useState<Spot[]>([])
+  // Lights picks night, so the pool lights show; the slider moves the sun.
+  const [hour, setHour] = useState(() => (hasLights(design) ? NIGHT : NOON))
+  const hourRef = useRef(hour)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const grainRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -44,6 +56,7 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     sceneRef.current = scene
     scene.onLabels((labels) => placeLabels(labelsRef.current, labels, canvas.clientWidth, canvas.clientHeight))
     scene.resize(canvas.clientWidth, canvas.clientHeight)
+    scene.setHour(hourRef.current)
     scene.update(designRef.current)
     shownRef.current = designRef.current
     setSpotList(scene.spots())
@@ -56,7 +69,19 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
       failRef.current()
     }
     canvas.addEventListener('webglcontextlost', lost)
+    // Stop drawing when the view is scrolled away or the tab is hidden (battery, data).
+    let onScreen = true
+    const showing = () => scene.setVisible(onScreen && !document.hidden)
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e?.isIntersecting ?? true
+      showing()
+    })
+    io.observe(canvas)
+    document.addEventListener('visibilitychange', showing)
+    if (wrapRef.current) wrapRef.current.dataset.tier = scene.tier()
     return () => {
+      io.disconnect()
+      document.removeEventListener('visibilitychange', showing)
       ro.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
       sceneRef.current = null
@@ -75,6 +100,39 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     if (spot && !list.some((s) => s.id === spot)) setSpot(null)
   }, [design])
 
+  // Turning Lights on shows the pool at night; turning it off at night brings the day back.
+  const lightsRef = useRef(hasLights(design))
+  useEffect(() => {
+    const on = hasLights(design)
+    if (on === lightsRef.current) return
+    lightsRef.current = on
+    if (on) pickHour(NIGHT)
+    else if (hourRef.current > TIMES[2].hour + 0.5) pickHour(NOON)
+  }, [design])
+
+  const pickHour = (h: number) => {
+    hourRef.current = h
+    setHour(h)
+    sceneRef.current?.setHour(h)
+  }
+
+  // Film grain: a small noise tile made once, laid over the canvas at a few percent.
+  useEffect(() => {
+    const el = grainRef.current
+    const c = document.createElement('canvas')
+    c.width = c.height = 96
+    const ctx = c.getContext('2d')
+    if (!el || !ctx) return
+    const img = ctx.createImageData(96, 96)
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.floor(Math.random() * 255)
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+      img.data[i + 3] = 255
+    }
+    ctx.putImageData(img, 0, 0)
+    el.style.backgroundImage = `url(${c.toDataURL('image/png')})`
+  }, [])
+
   const pickView = (v: CameraView) => {
     setView(v)
     setSpot(null)
@@ -89,10 +147,12 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
   // Sideways drag turns the pool. touch-action: pan-y leaves up-and-down to the page, so a vertical
   // swipe still scrolls (the browser cancels the pointer when it takes over).
   const drag = useRef<{ id: number; x: number; t: number; v: number } | null>(null)
+  const press = useRef<{ id: number; x: number; y: number; t: number } | null>(null)
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }
     if (!canTurn) return
     drag.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, v: 0 }
-    ;e.currentTarget.setPointerCapture?.(e.pointerId)
+    e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -106,6 +166,12 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     sceneRef.current?.turn(-dx * DRAG_RATE)
   }
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current
+    press.current = null
+    if (p && p.id === e.pointerId && e.type === 'pointerup' && e.timeStamp - p.t < TAP_MS && Math.hypot(e.clientX - p.x, e.clientY - p.y) < TAP_PX) {
+      const r = e.currentTarget.getBoundingClientRect()
+      sceneRef.current?.tap(e.clientX - r.left, e.clientY - r.top)
+    }
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     drag.current = null
@@ -116,6 +182,7 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
   return (
     <div>
       <div
+        ref={wrapRef}
         className="relative touch-pan-y select-none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -124,6 +191,9 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
         data-turnable={canTurn ? '' : undefined}
       >
         <canvas ref={canvasRef} aria-hidden="true" data-pool3d className="block aspect-[16/10] h-auto w-full rounded-2xl" />
+        {/* Vignette and grain: the photograph finish, done in CSS so the phone's GPU doesn't pay for it. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(11,29,44,0.3))]" />
+        <div ref={grainRef} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl opacity-[0.03] mix-blend-overlay" />
         {/* Metre labels: HTML over the canvas, so they stay readable at any size; placed every frame. */}
         <div ref={labelsRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           {(['length', 'width', 'person'] as const).map((id) => (
@@ -163,6 +233,23 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
         </div>
       )}
 
+      <label className="mt-3 block text-[13px] text-mist">
+        <span className="flex justify-between">
+          <span>Time of day</span>
+          <span className="font-semibold text-aqua" data-time>{TIMES.find((t) => t.id === nearestTime(hour))!.label}</span>
+        </span>
+        <input
+          type="range"
+          min={6.5}
+          max={20.5}
+          step={0.25}
+          value={hour}
+          onInput={(e) => pickHour(Number((e.target as HTMLInputElement).value))}
+          className="mt-1 h-11 w-full accent-aqua"
+          aria-valuetext={TIMES.find((t) => t.id === nearestTime(hour))!.label}
+        />
+      </label>
+
       <div role="group" aria-label="Stand here" className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-[13px] text-mist">Stand here:</span>
         {spotList.map((s) => (
@@ -181,9 +268,13 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
   )
 }
 
-/** Moves the label spans to where the scene says, kept inside the frame. DOM writes, no re-render. */
+/** Moves the label spans to where the scene says, kept inside the frame and clear of each other.
+ *  DOM writes, no re-render. */
 function placeLabels(layer: HTMLDivElement | null, labels: Label[], w: number, h: number) {
   if (!layer) return
+  const placed: { x: number; y: number; w: number; h: number }[] = []
+  const hits = (x: number, y: number, bw: number, bh: number) =>
+    placed.some((p) => x < p.x + p.w + 4 && x + bw + 4 > p.x && y < p.y + p.h + 2 && y + bh + 2 > p.y)
   for (const l of labels) {
     const el = layer.querySelector<HTMLElement>(`[data-label="${l.id}"]`)
     if (!el) continue
@@ -191,8 +282,19 @@ function placeLabels(layer: HTMLDivElement | null, labels: Label[], w: number, h
     el.hidden = !l.visible
     if (!l.visible) continue
     const bw = el.offsetWidth, bh = el.offsetHeight
-    const x = Math.min(Math.max(l.x - bw / 2, LABEL_PAD), w - bw - LABEL_PAD)
-    const y = Math.min(Math.max(l.y - bh / 2, LABEL_PAD), h - bh - LABEL_PAD)
+    const clampX = (x: number) => Math.min(Math.max(x, LABEL_PAD), w - bw - LABEL_PAD)
+    const clampY = (y: number) => Math.min(Math.max(y, LABEL_PAD), h - bh - LABEL_PAD)
+    let x = clampX(l.x - bw / 2), y = clampY(l.y - bh / 2)
+    // Nudge sideways, then down, until it clears the labels already placed.
+    for (const [dx, dy] of [[0, 0], [-(bw + 6), 0], [bw + 6, 0], [0, bh + 4], [0, -(bh + 4)]]) {
+      const nx = clampX(l.x - bw / 2 + dx), ny = clampY(l.y - bh / 2 + dy)
+      if (!hits(nx, ny, bw, bh)) {
+        x = nx
+        y = ny
+        break
+      }
+    }
+    placed.push({ x, y, w: bw, h: bh })
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
   }
 }

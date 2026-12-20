@@ -4,25 +4,34 @@
  *  G1: the scene from any outline: ground, deck, walls, floor, water, steps, jacuzzi, lamps.
  *  G2: the size check: a 1.7 m person, loungers, metre labels, four camera views, turning by drag,
  *  "Stand here" spots and a side cut.
- *  Draws on demand: after a change, and frame by frame only while the camera glides or coasts. */
+ *  G3: realism: sky and sunlight by time of day, water that refracts and darkens with depth,
+ *  ripples and tap ripples, caustics, shadows, quality tiers, live size changes, infinity spill,
+ *  jacuzzi bubbles, and photo mode for the share picture.
+ *
+ *  Draws only while something moves (the water, a glide, a turn) and the view is on screen. */
 
 import {
-  ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry,
-  DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Path, PerspectiveCamera, Plane, Scene, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3,
-  WebGLRenderer, type Material, type Object3D,
+  ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CapsuleGeometry, CircleGeometry, CylinderGeometry,
+  DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Path, PCFShadowMap, PerspectiveCamera, Plane, PointLight, Raycaster,
+  Scene, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three'
 import type { Design } from '../designer'
 import {
-  CORNER_ELEVATION, DEFAULT_AZIMUTH, direction, fitDistance, lerpPose, TOP_UP, TURNS, UP, type CameraView, type Pose,
+  CORNER_ELEVATION, DEFAULT_AZIMUTH, direction, easeInOut, fitDistance, lerpPose, TOP_UP, TURNS, UP, type CameraView,
+  type Pose,
 } from './camera'
 import { poolModel, type Box, type Pool3DModel, type Pt } from './geometry'
 import {
   cutLine, EYE_HEIGHT, loungers, LOUNGER, nearSides, PERSON_HEIGHT, personSpot, spansAt, spots, type Spot,
 } from './props'
+import { FrameMonitor, gpuName, initialTier, isPhone, TIERS, type Tier } from './quality'
+import { lightingAt, SkyLight, TIMES } from './sky'
+import { addRipple, rippleNormalMap, WATER_LEVEL, waterMaterial, waterUniforms, withCaustics, type WaterUniforms } from './water'
 
 export type { CameraView } from './camera'
 export type { Spot } from './props'
+export type { Tier } from './quality'
 
 /** A metre label to draw over the canvas, in CSS pixels from its top left. */
 export interface Label {
@@ -43,21 +52,29 @@ export interface PoolScene {
   fling(degreesPerFrame: number): void
   spots(): Spot[]
   goTo(id: Spot['id']): void
+  /** Hour of the day, 6–21. */
+  setHour(hour: number): void
+  /** A tap on the canvas, in CSS pixels from its top left: ripples where it hits the water. */
+  tap(x: number, y: number): boolean
+  /** Off screen or in a hidden tab: stop drawing. */
+  setVisible(visible: boolean): void
+  tier(): Tier
+  /** One frame at High quality, `width` px wide, as a PNG. For Share picture and Save as PDF. */
+  photo(width: number): Promise<Blob | null>
   onLabels(cb: (labels: Label[]) => void): void
   dispose(): void
 }
 
 export const COLORS = {
-  sky: '#BFE3F2',
-  ground: '#AFC39A',
-  deck: '#EFDDC3',
-  wall: '#DDF6FB',
-  floor: '#4FB9D8',
-  water: '#29B6D8',
-  step: '#D3F6FB',
+  ground: '#9DB585',
+  deck: '#E9D2AE',
+  wall: '#E4F5F8',
+  floor: '#D9F0F4',
+  step: '#E8F7FA',
+  waterTint: '#1FA7C9',
   jacuzziSide: '#D2C9BA',
   jacuzziWater: '#5FD0E6',
-  lamp: '#FFF6B8',
+  lamp: '#FFD9A0',
   person: '#0B1D2C',
   cushion: '#FFFFFF',
   frame: '#AFC0C8',
@@ -66,29 +83,84 @@ export const COLORS = {
 
 const FOV = 40
 const SPOT_FOV = 60
-const WATER_LEVEL = -0.12
-const GROUND_SIZE = 80
+const GROUND_SIZE = 120
 const GLIDE_MS = 650
+const GROW_MS = 400
 const HEAD_ROOM = 1.8
+const BASIN = { width: 0.75, depth: 0.85 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
+/** The materials a pool is built from. Made once per scene and reused when the design changes, so
+ *  a size change rebuilds geometry only and never recompiles a shader. */
+export interface PoolMaterials {
+  ground: MeshStandardMaterial
+  deck: MeshStandardMaterial
+  wall: MeshStandardMaterial
+  floor: MeshStandardMaterial
+  step: MeshStandardMaterial
+  lamp: MeshStandardMaterial
+  jacuzziSide: MeshStandardMaterial
+  jacuzziWater: MeshStandardMaterial
+  person: MeshStandardMaterial
+  cushion: MeshStandardMaterial
+  frame: MeshStandardMaterial
+  water: Material
+  earth: MeshStandardMaterial
+  sectionWater: MeshStandardMaterial
+  shadow: MeshBasicMaterial
+  bubble: MeshBasicMaterial
+}
+
+export function makeMaterials(opts: { clip?: Plane[]; water?: WaterUniforms } = {}): PoolMaterials {
+  const clip = opts.clip ?? null
+  const std = (color: string, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) =>
+    new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, clippingPlanes: clip, ...extra })
+  const u = opts.water
+  const under = (m: MeshStandardMaterial) => (u ? withCaustics(m, u) : m)
+  return {
+    ground: std(COLORS.ground, { roughness: 1 }),
+    deck: std(COLORS.deck, { roughness: 0.9 }),
+    wall: under(std(COLORS.wall, { side: DoubleSide, roughness: 0.7 })),
+    floor: under(std(COLORS.floor, { roughness: 0.7 })),
+    step: under(std(COLORS.step, { roughness: 0.7 })),
+    lamp: std(COLORS.lamp, { emissive: COLORS.lamp, emissiveIntensity: 0.4 }),
+    jacuzziSide: std(COLORS.jacuzziSide),
+    jacuzziWater: std(COLORS.jacuzziWater, { roughness: 0.15 }),
+    person: std(COLORS.person, { roughness: 0.6 }),
+    cushion: std(COLORS.cushion, { roughness: 0.9 }),
+    frame: std(COLORS.frame, { roughness: 0.5, metalness: 0.3 }),
+    water: u
+      ? Object.assign(waterMaterial(u, { depth: 1.4, tint: COLORS.waterTint, normalMap: rippleNormalMap() }), { clippingPlanes: clip })
+      : std('#29B6D8', { transparent: true, opacity: 0.5, roughness: 0.15, depthWrite: false }),
+    earth: new MeshStandardMaterial({ color: COLORS.earth, roughness: 1, side: DoubleSide }),
+    sectionWater: new MeshStandardMaterial({ color: '#29B6D8', transparent: true, opacity: 0.35, depthWrite: false }),
+    shadow: new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.16, depthWrite: false, clippingPlanes: clip }),
+    bubble: new MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, clippingPlanes: clip }),
+  }
+}
+
 export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' })
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.localClippingEnabled = true
+  renderer.shadowMap.type = PCFShadowMap
 
+  let tierId = initialTier(gpuName(renderer.getContext()), isPhone())
   const scene = new Scene()
-  scene.background = new Color(COLORS.sky)
-  scene.add(new HemisphereLight('#EAF6FF', '#C9B89A', 1.6))
-  const sun = new DirectionalLight('#FFFFFF', 2.4)
-  sun.position.set(-6, 12, 8)
-  scene.add(sun)
+  const skyLight = new SkyLight(renderer, scene)
+  const hemi = new HemisphereLight('#EAF6FF', '#B9A27E', 1)
+  scene.add(hemi)
+  const sun = new DirectionalLight('#FFFFFF', 3)
+  sun.shadow.bias = -0.0004
+  sun.shadow.normalBias = 0.02
+  scene.add(sun, sun.target)
 
-  const camera = new PerspectiveCamera(FOV, 16 / 10, 0.05, 400)
+  const camera = new PerspectiveCamera(FOV, 16 / 10, 0.05, 1000)
   // The side cut: everything nearer the camera than this plane is cut away. Far off when not cutting.
   const cut = new Plane(new Vector3(0, 0, -1), 1e6)
+  const water = waterUniforms()
+  const mats = makeMaterials({ clip: [cut], water })
 
   let pool: Group | null = null
   let model: Pool3DModel | null = null
@@ -99,11 +171,54 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
   let view: CameraView = 'corner'
   let spot: Spot['id'] | null = null
   let azimuth = DEFAULT_AZIMUTH
+  let hour = TIMES[1].hour
+  let night = 0
   let current: Pose = { pos: new Vector3(10, 10, 10), target: new Vector3(), up: UP.clone(), fov: FOV }
   let glide: { from: Pose; to: Pose; start: number } | null = null
+  let resizeTween: { from: Design; to: Design; start: number } | null = null
+  let rising: { names: Set<string>; start: number } | null = null
   let velocity = 0
   let raf = 0
+  let visible = true
+  let lastFrame = 0
   let labelCb: ((labels: Label[]) => void) | null = null
+  const clock0 = performance.now()
+  const monitor = new FrameMonitor(tierId, (t) => applyTier(t))
+  let bloom: { render: () => void; setSize: (w: number, h: number) => void; dispose: () => void } | null = null
+
+  const applyTier = (t: Tier) => {
+    tierId = t
+    const s = TIERS[t]
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.pixelRatio))
+    renderer.setSize(width, height, false)
+    renderer.transmissionResolutionScale = s.transmissionScale
+    renderer.shadowMap.enabled = s.shadowMap > 0
+    sun.castShadow = s.shadowMap > 0
+    if (sun.shadow.mapSize.x !== s.shadowMap && s.shadowMap > 0) {
+      sun.shadow.mapSize.set(s.shadowMap, s.shadowMap)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
+    pool?.getObjectByName('person-shadow')?.traverse((o) => (o.visible = s.shadowMap === 0))
+    setLight()
+    if (s.bloom && !bloom) void loadBloom()
+    if (!s.bloom && bloom) {
+      bloom.dispose()
+      bloom = null
+    }
+  }
+
+  const loadBloom = async () => {
+    try {
+      const { createBloom } = await import('./bloom')
+      if (!TIERS[tierId].bloom || bloom) return
+      bloom = createBloom(renderer, scene, camera)
+      bloom.setSize(width, height)
+      requestDraw()
+    } catch {
+      // Bloom is a nicety: without it the view is the same, minus the glints.
+    }
+  }
 
   /** Pool metres (x, y, height) → world. */
   const world = (x: number, y: number, z = 0) => new Vector3(x - centre.x, z, y - centre.y)
@@ -115,6 +230,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     const b = model.bounds
     const pts: Vector3[] = []
     for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) pts.push(world(x, y, 0))
+    if (model.infinity) pts.push(world(b.x1 + BASIN.width, b.y0, 0), world(b.x1 + BASIN.width, b.y1, 0))
     const [px, py] = personSpot(model)
     pts.push(world(px, py, HEAD_ROOM))
     return pts
@@ -154,7 +270,6 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     const dist = Math.max(fit(DEFAULT_AZIMUTH), fit(az))
     return { pos: direction(az, CORNER_ELEVATION).multiplyScalar(dist).add(target), target, up: UP.clone(), fov: FOV }
   }
-  const poseCached = poseFor
 
   const apply = (p: Pose) => {
     current = p
@@ -173,8 +288,8 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     const side = nearSides(model, eye)
     const [px, py] = personSpot(model)
     const anchors: { id: Label['id']; text: string; at: Vector3; show: boolean }[] = [
-      { id: 'length', text: `${model.len} m`, at: view === 'cut' && !spot ? world(model.len / 2, cutLine(model, design.shape), 0.3) : world(model.len / 2, side.lengthY), show: true },
-      { id: 'width', text: `${model.wid} m`, at: world(side.widthX, model.wid / 2), show: view !== 'cut' || !!spot },
+      { id: 'length', text: `${design.len} m`, at: view === 'cut' && !spot ? world(model.len / 2, cutLine(model, design.shape), 0.3) : world(model.len / 2, side.lengthY), show: true },
+      { id: 'width', text: `${design.wid} m`, at: world(side.widthX, model.wid / 2), show: view !== 'cut' || !!spot },
       { id: 'person', text: `${PERSON_HEIGHT} m`, at: world(px, py, PERSON_HEIGHT + 0.3), show: (view !== 'top' && view !== 'cut') || !!spot },
     ]
     return anchors.map((a) => {
@@ -184,33 +299,124 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     })
   }
 
+  /** Sun, sky light and the pool lights for the current hour. */
+  const setLight = () => {
+    const l = lightingAt(hour)
+    night = l.night
+    const { dir } = { dir: new Vector3().copy(skyLight.sky.material.uniforms.sunPosition.value) }
+    sun.intensity = l.sun
+    sun.color.copy(l.sunColor)
+    sun.position.copy(dir).multiplyScalar(30)
+    sun.target.position.set(0, 0, 0)
+    hemi.intensity = l.hemi
+    scene.environmentIntensity = l.env
+    renderer.toneMappingExposure = l.exposure
+    water.uCaustic.value = TIERS[tierId].caustics ? 0.9 * (1 - night) * Math.min(1, l.sun / 2) : 0
+    // Pool lights: glow at night, barely there by day.
+    mats.lamp.emissiveIntensity = 0.4 + 3.6 * night
+    pool?.traverse((o) => {
+      if (o instanceof PointLight) o.intensity = 6 * night
+    })
+  }
+
+  const fitShadow = () => {
+    if (!model) return
+    const b = model.bounds
+    const r = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 + 2
+    const c = sun.shadow.camera
+    c.left = -r
+    c.right = r
+    c.top = r
+    c.bottom = -r
+    c.near = 1
+    c.far = 70
+    c.updateProjectionMatrix()
+  }
+
+  const render = () => {
+    if (bloom) bloom.render()
+    else renderer.render(scene, camera)
+  }
+
   const draw = () => {
-    renderer.render(scene, camera)
+    render()
     labelCb?.(labels())
   }
 
-  /** One rAF loop for glides and coasting; idle otherwise. */
+  /** Build (or rebuild) the pool for a design. Materials are kept; only geometry is made again. */
+  const build = (d: Design) => {
+    const before = new Set(pool?.children.map((c) => c.name) ?? [])
+    if (pool) {
+      scene.remove(pool)
+      disposeGeometry(pool)
+    }
+    model = poolModel(d)
+    const b = model.bounds
+    centre = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }
+    const cutY = cutLine(model, d.shape)
+    cutZ = cutY - centre.y
+    ;(mats.water as { thickness?: number }).thickness = model.depth
+    pool = buildPool(model, { centre, cutY, mats, shadows: TIERS[tierId].shadowMap > 0 })
+    scene.add(pool)
+    fitShadow()
+    setLight()
+    setCut()
+    return before
+  }
+
+  const time = () => (performance.now() - clock0) / 1000
+  const animating = () => !reducedMotion() && visible
+
+  /** One rAF loop: water, clouds, glides, coasting, size changes and rising extras. */
   const tick = (now: number) => {
     raf = 0
-    let more = false
+    if (!visible) return
+    let busy = false
+    if (resizeTween && design) {
+      const t = Math.min(1, (now - resizeTween.start) / GROW_MS)
+      const k = easeInOut(t)
+      const from = resizeTween.from, to = resizeTween.to
+      build({ ...to, len: from.len + (to.len - from.len) * k, wid: from.wid + (to.wid - from.wid) * k })
+      if (!glide) apply(poseFor(view, azimuth))
+      if (t >= 1) resizeTween = null
+      else busy = true
+    }
     if (glide) {
       const t = (now - glide.start) / GLIDE_MS
       apply(t >= 1 ? glide.to : lerpPose(glide.from, glide.to, t))
       if (t >= 1) glide = null
-      else more = true
+      else busy = true
     } else if (Math.abs(velocity) > 0.05) {
       azimuth += velocity
       velocity *= 0.9
-      apply(poseCached(view, azimuth))
-      more = true
+      apply(poseFor(view, azimuth))
+      busy = true
     } else {
       velocity = 0
     }
-    draw()
-    if (more) raf = requestAnimationFrame(tick)
+    if (rising && pool) {
+      const t = Math.min(1, (now - rising.start) / GROW_MS)
+      for (const c of pool.children) if (rising.names.has(c.name)) c.position.y = -0.8 * (1 - easeInOut(t))
+      if (t >= 1) rising = null
+      else busy = true
+    }
+    const moving = animating()
+    // Idle frames (only the water moving) are spaced out on phones to save battery.
+    // While the tier is still being measured, every frame is drawn.
+    const idleGap = monitor.watching ? 0 : TIERS[tierId].idleFrameMs
+    if (busy || !moving || now - lastFrame >= idleGap) {
+      if (lastFrame && moving && monitor.watching) monitor.sample(now - lastFrame)
+      lastFrame = now
+      const s = time()
+      water.uTime.value = moving ? s : 0
+      skyLight.tick(moving ? s : 0)
+      animateBubbles(pool, moving ? s : 0)
+      draw()
+    }
+    if (busy || moving) raf = requestAnimationFrame(tick)
   }
-  const kick = () => {
-    if (!raf) raf = requestAnimationFrame(tick)
+  const requestDraw = () => {
+    if (!raf && visible) raf = requestAnimationFrame(tick)
   }
 
   const moveTo = (to: Pose) => {
@@ -222,7 +428,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       return
     }
     glide = { from: { ...current, pos: current.pos.clone(), target: current.target.clone(), up: current.up.clone() }, to, start: performance.now() }
-    kick()
+    requestDraw()
   }
 
   const setCut = () => {
@@ -230,26 +436,35 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     pool?.getObjectByName('section')?.traverse((o) => (o.visible = view === 'cut' && !spot))
   }
 
-  return {
+  const raycaster = new Raycaster()
+
+  applyTier(tierId)
+  skyLight.setHour(hour)
+  setLight()
+
+  const api: PoolScene = {
     update(next) {
-      if (pool) {
-        scene.remove(pool)
-        disposeTree(pool)
-      }
+      const prev = design
       design = next
-      model = poolModel(next)
-      const b = model.bounds
-      centre = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }
-      const cutY = cutLine(model, next.shape)
-      cutZ = cutY - centre.y
-      pool = buildPool(model, { centre, cutY, clip: [cut] })
-      scene.add(pool)
-      // A spot that no longer exists (no loungers on a smaller pool) falls back to the overview.
-      if (spot && !spots(model).some((s) => s.id === spot)) spot = null
-      setCut()
+      const quiet = reducedMotion() || !prev
+      // Same shape, new size: the walls slide to the new size instead of jumping.
+      if (!quiet && prev && prev.shape === next.shape && (prev.len !== next.len || prev.wid !== next.wid)) {
+        const from = resizeTween ? { ...prev, ...currentDims(resizeTween, performance.now()) } : prev
+        resizeTween = { from, to: next, start: performance.now() }
+      } else {
+        resizeTween = null
+      }
+      const before = build(resizeTween ? { ...next, len: resizeTween.from.len, wid: resizeTween.from.wid } : next)
+      // New extras rise into place.
+      if (!quiet && pool) {
+        const added = new Set(pool.children.map((c) => c.name).filter((n) => n && !before.has(n) && RISES.test(n)))
+        if (added.size) rising = { names: added, start: performance.now() }
+      }
+      if (spot && model && !spots(model).some((s) => s.id === spot)) spot = null
       glide = null
-      apply(poseCached(view, azimuth))
+      apply(poseFor(view, azimuth))
       draw()
+      requestDraw()
     },
     resize(w, h) {
       if (w < 1 || h < 1) return
@@ -257,7 +472,8 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       height = h
       aspect = w / h
       renderer.setSize(w, h, false)
-      if (!glide) apply(poseCached(view, azimuth))
+      bloom?.setSize(w, h)
+      if (!glide) apply(poseFor(view, azimuth))
       draw()
     },
     setView(v) {
@@ -265,18 +481,18 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       spot = null
       if (v === 'corner' || v === 'eye') azimuth = DEFAULT_AZIMUTH
       setCut()
-      moveTo(poseCached(view, azimuth))
+      moveTo(poseFor(view, azimuth))
     },
     turn(deg) {
       if (spot || !TURNS[view] || glide) return
       azimuth += deg
-      apply(poseCached(view, azimuth))
+      apply(poseFor(view, azimuth))
       draw()
     },
     fling(v) {
       if (spot || !TURNS[view] || reducedMotion()) return
       velocity = Math.max(-6, Math.min(6, v))
-      kick()
+      requestDraw()
     },
     spots: () => (model ? spots(model) : []),
     goTo(id) {
@@ -284,21 +500,84 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       setCut()
       moveTo(poseFor(view, azimuth))
     },
+    setHour(h) {
+      hour = Math.min(21, Math.max(6, h))
+      skyLight.setHour(hour)
+      setLight()
+      draw()
+    },
+    tap(x, y) {
+      if (!pool || reducedMotion()) return false
+      raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, -(y / height) * 2 + 1), camera)
+      const surface = pool.getObjectByName('water')
+      const hit = surface && raycaster.intersectObject(surface, false)[0]
+      if (!hit) return false
+      addRipple(water, hit.point.x, hit.point.z, time())
+      requestDraw()
+      return true
+    },
+    setVisible(v) {
+      visible = v
+      if (v) requestDraw()
+    },
+    tier: () => tierId,
+    async photo(w) {
+      // One frame at High quality, whatever the tier, then back to the tier's own settings.
+      const keep = tierId
+      const h = Math.round(w / aspect)
+      renderer.setPixelRatio(1)
+      renderer.setSize(w, h, false)
+      renderer.transmissionResolutionScale = 1
+      renderer.shadowMap.enabled = true
+      sun.castShadow = true
+      sun.shadow.mapSize.set(2048, 2048)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      renderer.render(scene, camera)
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      applyTier(keep)
+      renderer.setSize(width, height, false)
+      draw()
+      return blob
+    },
     onLabels(cb) {
       labelCb = cb
     },
     dispose() {
       cancelAnimationFrame(raf)
-      if (pool) disposeTree(pool)
+      if (pool) disposeGeometry(pool)
+      Object.values(mats).forEach((m: Material) => m.dispose())
+      bloom?.dispose()
+      skyLight.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },
   }
+  return api
+}
+
+const RISES = /^(jacuzzi|lounger-\d|step-\d|lamp-\d)$/
+
+function currentDims(t: { from: Design; to: Design; start: number }, now: number) {
+  const k = easeInOut(Math.min(1, (now - t.start) / GROW_MS))
+  return { len: t.from.len + (t.to.len - t.from.len) * k, wid: t.from.wid + (t.to.wid - t.from.wid) * k }
+}
+
+function animateBubbles(pool: Group | null, s: number) {
+  const b = pool?.getObjectByName('bubbles')
+  if (!(b instanceof InstancedMesh)) return
+  const m = new Matrix4()
+  const base = b.userData.base as { x: number; z: number; y: number; phase: number }[]
+  base.forEach((p, i) => {
+    const lift = ((s * 0.35 + p.phase) % 1) * 0.05
+    const k = 0.6 + 0.4 * Math.sin(s * 3 + p.phase * 6.28)
+    m.makeScale(k, k, k).setPosition(p.x, p.y + lift, p.z)
+    b.setMatrixAt(i, m)
+  })
+  b.instanceMatrix.needsUpdate = true
 }
 
 /* ---------- Building the pool ---------- */
-
-type MatOptions = NonNullable<ConstructorParameters<typeof MeshStandardMaterial>[0]>
 
 /** A flat shape in the deck plane (y = height), from points in pool metres. */
 function flat(points: readonly Pt[], toWorld: (p: Pt) => [number, number], height: number, holes: (readonly Pt[])[] = []): BufferGeometry {
@@ -314,16 +593,32 @@ function flat(points: readonly Pt[], toWorld: (p: Pt) => [number, number], heigh
 
 const rect = (b: Box): Pt[] => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]]
 
-export function buildPool(m: Pool3DModel, opts: { centre: { x: number; y: number }; cutY: number; clip?: Plane[] }): Group {
+/** The hole in the ground: the deck (or the pool), plus the catch basin of an infinity edge. */
+function groundHole(m: Pool3DModel): Pt[] {
+  const base = m.deck ? rect(m.deck) : m.outline.slice()
+  if (!m.infinity) return base
+  const L = m.len, W = m.wid, bw = BASIN.width
+  if (!m.deck) return [[0, 0], [L + bw, 0], [L + bw, W], [0, W]]
+  const d = m.deck
+  return [[d.x0, d.y0], [L, d.y0], [L, 0], [L + bw, 0], [L + bw, W], [L, W], [L, d.y1], [d.x0, d.y1]]
+}
+
+export function buildPool(
+  m: Pool3DModel,
+  opts: { centre: { x: number; y: number }; cutY: number; mats?: PoolMaterials; shadows?: boolean },
+): Group {
   const group = new Group()
   group.name = 'pool'
+  const mats = opts.mats ?? makeMaterials()
   const { centre } = opts
+  const shadows = opts.shadows ?? false
   const toWorld = (p: Pt): [number, number] => [p[0] - centre.x, p[1] - centre.y]
-  const mat = (color: string, extra: MatOptions = {}) =>
-    new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, clippingPlanes: opts.clip ?? null, ...extra })
-  const add = (geo: BufferGeometry, material: Material, name: string, parent: Group = group) => {
+  const add = (geo: BufferGeometry, material: Material, name: string, parent: Group = group, cast = false, receive = true) => {
     const mesh = new Mesh(geo, material)
     mesh.name = name
+    // Flags cost nothing while the tier has no shadow map, and photo mode turns the map on.
+    mesh.castShadow = cast
+    mesh.receiveShadow = receive
     parent.add(mesh)
     return mesh
   }
@@ -332,71 +627,88 @@ export function buildPool(m: Pool3DModel, opts: { centre: { x: number; y: number
   // Ground with a hole for the deck (or the pool), then the deck with a hole for the pool.
   const g = GROUND_SIZE / 2
   const groundOuter: Pt[] = [[centre.x - g, centre.y - g], [centre.x + g, centre.y - g], [centre.x + g, centre.y + g], [centre.x - g, centre.y + g]]
-  add(flat(groundOuter, toWorld, -0.02, [m.deck ? rect(m.deck) : m.outline]), mat(COLORS.ground), 'ground')
-  if (m.deck) add(flat(rect(m.deck), toWorld, 0, [m.outline]), mat(COLORS.deck), 'deck')
+  add(flat(groundOuter, toWorld, -0.02, [groundHole(m)]), mats.ground, 'ground')
+  if (m.deck) add(flat(rect(m.deck), toWorld, 0, [m.outline]), mats.deck, 'deck')
 
-  // Walls: one quad per outline edge, from the deck down to the floor.
+  // Walls: one quad per outline edge, from the deck down to the floor. An infinity edge's far wall
+  // stops at the water line, so the water spills over it.
   const pos: number[] = []
   m.outline.forEach((a, i) => {
     const b = m.outline[(i + 1) % m.outline.length]
+    const top = m.infinity && a[0] === m.len && b[0] === m.len ? WATER_LEVEL : 0
     const [ax, az] = toWorld(a), [bx, bz] = toWorld(b)
-    pos.push(ax, 0, az, bx, 0, bz, bx, -m.depth, bz, ax, 0, az, bx, -m.depth, bz, ax, -m.depth, az)
+    pos.push(ax, top, az, bx, top, bz, bx, -m.depth, bz, ax, top, az, bx, -m.depth, bz, ax, -m.depth, az)
   })
   const walls = new BufferGeometry()
   walls.setAttribute('position', new Float32BufferAttribute(pos, 3))
   walls.computeVertexNormals()
-  add(walls, mat(COLORS.wall, { side: DoubleSide }), 'walls')
+  add(walls, mats.wall, 'walls')
 
-  add(flat(m.outline, toWorld, -m.depth), mat(COLORS.floor), 'floor')
+  add(flat(m.outline, toWorld, -m.depth), mats.floor, 'floor')
 
   for (const [i, s] of m.steps.entries()) {
     const h = s.top + m.depth
     const geo = new BoxGeometry(s.x1 - s.x0, h, s.y1 - s.y0)
     const [x, z] = at((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2)
     geo.translate(x, -m.depth + h / 2, z)
-    add(geo, mat(COLORS.step), `step-${i + 1}`)
+    add(geo, mats.step, `step-${i + 1}`, group, true)
   }
 
   for (const [i, l] of m.lamps.entries()) {
+    const lamp = new Group()
+    lamp.name = `lamp-${i + 1}`
     const [x, z] = toWorld(l)
     const geo = new SphereGeometry(0.09, 12, 8)
     geo.translate(x, -0.5, z)
-    add(geo, mat(COLORS.lamp, { emissive: COLORS.lamp, emissiveIntensity: 1.5 }), `lamp-${i + 1}`)
+    add(geo, mats.lamp, 'lamp', lamp, false, false)
+    // Light into the water, a little away from the wall.
+    const light = new PointLight('#FFD9A0', 0, 6, 1.6)
+    const inward = new Vector3(m.len / 2 - l[0], 0, m.wid / 2 - l[1]).normalize().multiplyScalar(0.4)
+    light.position.set(x + inward.x, -0.55, z + inward.z)
+    lamp.add(light)
+    group.add(lamp)
   }
 
   if (m.jacuzzi) {
     const j = m.jacuzzi
     const [x, z] = at(j.cx, j.cy)
+    const jac = new Group()
+    jac.name = 'jacuzzi'
     const side = new CylinderGeometry(j.r, j.r, j.height, 48)
     side.translate(x, j.height / 2, z)
-    add(side, mat(COLORS.jacuzziSide), 'jacuzzi')
+    add(side, mats.jacuzziSide, 'jacuzzi-side', jac, true)
     const water = new CircleGeometry(j.r - 0.15, 48)
     water.rotateX(-Math.PI / 2)
     water.translate(x, j.height + 0.005, z)
-    add(water, mat(COLORS.jacuzziWater, { roughness: 0.2 }), 'jacuzzi-water')
+    add(water, mats.jacuzziWater, 'jacuzzi-water', jac)
+    jac.add(bubbles(mats.bubble, x, z, j.r - 0.25, j.height + 0.01))
+    group.add(jac)
   }
+
+  if (m.infinity) group.add(spill(m, toWorld, mats))
 
   // Size check: the 1.7 m person and the loungers.
   const [px, py] = personSpot(m)
-  group.add(person(mat, ...at(px, py)))
-  for (const [i, l] of loungers(m).entries()) group.add(lounger(mat, l, toWorld, i))
+  group.add(person(mats, ...at(px, py), shadows))
+  for (const [i, l] of loungers(m).entries()) group.add(lounger(mats, l, toWorld, i))
 
   // Side cut: the earth and water faces along the cut, shown only in the Side cut view.
-  group.add(section(m, opts.cutY, toWorld))
+  group.add(section(m, opts.cutY, toWorld, mats))
 
   // Water last: see-through, so the floor and steps show.
-  add(flat(m.outline, toWorld, WATER_LEVEL), mat(COLORS.water, { transparent: true, opacity: 0.5, roughness: 0.15, depthWrite: false }), 'water')
+  add(flat(m.outline, toWorld, WATER_LEVEL), mats.water, 'water', group, false, false)
   return group
 }
 
 /** A plain figure, exactly 1.7 m to the top of the head. */
-function person(mat: (c: string, e?: MatOptions) => MeshStandardMaterial, x: number, z: number): Group {
+function person(mats: PoolMaterials, x: number, z: number, shadows: boolean): Group {
   const g = new Group()
   g.name = 'person'
-  const m = mat(COLORS.person, { roughness: 0.6 })
   const part = (geo: BufferGeometry, px: number, py: number) => {
     geo.translate(px, py, 0)
-    g.add(new Mesh(geo, m))
+    const mesh = new Mesh(geo, mats.person)
+    mesh.castShadow = true
+    g.add(mesh)
   }
   part(new CylinderGeometry(0.07, 0.06, 0.84, 12), -0.09, 0.42) // legs
   part(new CylinderGeometry(0.07, 0.06, 0.84, 12), 0.09, 0.42)
@@ -404,28 +716,37 @@ function person(mat: (c: string, e?: MatOptions) => MeshStandardMaterial, x: num
   part(new CylinderGeometry(0.045, 0.04, 0.6, 10), -0.23, 1.15) // arms
   part(new CylinderGeometry(0.045, 0.04, 0.6, 10), 0.23, 1.15)
   part(new SphereGeometry(0.11, 18, 12), 0, PERSON_HEIGHT - 0.11) // head, top at 1.7 m
-  const shadow = new Mesh(new CircleGeometry(0.32, 24), new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.16, depthWrite: false }))
+  // A soft blob under the feet, for the tier without shadow maps.
+  const shadow = new Mesh(new CircleGeometry(0.32, 24), mats.shadow)
+  shadow.name = 'person-shadow'
   shadow.rotateX(-Math.PI / 2)
   shadow.position.y = 0.012
+  shadow.visible = !shadows
   g.add(shadow)
   g.position.set(x, 0, z)
   return g
 }
 
-function lounger(mat: (c: string, e?: MatOptions) => MeshStandardMaterial, l: { x0: number; x1: number; y0: number; y1: number }, toWorld: (p: Pt) => [number, number], i: number): Group {
+function lounger(mats: PoolMaterials, l: { x0: number; x1: number; y0: number; y1: number }, toWorld: (p: Pt) => [number, number], i: number): Group {
   const g = new Group()
   g.name = `lounger-${i + 1}`
   const w = l.y1 - l.y0
+  const mesh = (geo: BufferGeometry, mat: Material) => {
+    const m = new Mesh(geo, mat)
+    m.castShadow = true
+    m.receiveShadow = true
+    return m
+  }
   const seat = new BoxGeometry(LOUNGER.len - 0.55, 0.1, w)
   seat.translate((LOUNGER.len - 0.55) / 2 + 0.55, LOUNGER.height - 0.05, 0)
-  g.add(new Mesh(seat, mat(COLORS.cushion, { roughness: 0.9 })))
+  g.add(mesh(seat, mats.cushion))
   const frame = new BoxGeometry(LOUNGER.len - 0.1, LOUNGER.height - 0.1, w - 0.1)
   frame.translate(LOUNGER.len / 2, (LOUNGER.height - 0.1) / 2, 0)
-  g.add(new Mesh(frame, mat(COLORS.frame)))
+  g.add(mesh(frame, mats.frame))
   // Backrest at the x0 end, leaning back.
   const back = new BoxGeometry(0.7, 0.08, w)
   back.translate(-0.35, 0, 0)
-  const backMesh = new Mesh(back, mat(COLORS.cushion, { roughness: 0.9 }))
+  const backMesh = mesh(back, mats.cushion)
   backMesh.position.set(0.6, LOUNGER.height, 0)
   backMesh.rotation.z = -0.7
   g.add(backMesh)
@@ -434,8 +755,56 @@ function lounger(mat: (c: string, e?: MatOptions) => MeshStandardMaterial, l: { 
   return g
 }
 
+/** Small bubbles on the jacuzzi water; animateBubbles() moves them. */
+function bubbles(mat: Material, x: number, z: number, r: number, y: number): InstancedMesh {
+  const n = 28
+  const mesh = new InstancedMesh(new SphereGeometry(0.03, 6, 4), mat, n)
+  mesh.name = 'bubbles'
+  const base: { x: number; z: number; y: number; phase: number }[] = []
+  const m = new Matrix4()
+  for (let i = 0; i < n; i++) {
+    // An even spread (golden angle), not random, so every render matches.
+    const a = i * 2.39996, d = Math.sqrt((i + 0.5) / n) * r
+    base.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y, phase: (i * 0.618) % 1 })
+    m.setPosition(base[i].x, y, base[i].z)
+    mesh.setMatrixAt(i, m)
+  }
+  mesh.userData.base = base
+  return mesh
+}
+
+/** Infinity edge: a sheet of water over the far wall into a catch basin. */
+function spill(m: Pool3DModel, toWorld: (p: Pt) => [number, number], mats: PoolMaterials): Group {
+  const g = new Group()
+  g.name = 'spill'
+  const L = m.len, W = m.wid, bw = BASIN.width, bd = BASIN.depth
+  const [x0, z0] = toWorld([L, 0])
+  const [, z1] = toWorld([L, W])
+  const sheet = new BufferGeometry()
+  sheet.setAttribute('position', new Float32BufferAttribute([x0 + 0.01, WATER_LEVEL, z0, x0 + 0.01, WATER_LEVEL, z1, x0 + 0.06, -bd + 0.1, z1, x0 + 0.01, WATER_LEVEL, z0, x0 + 0.06, -bd + 0.1, z1, x0 + 0.06, -bd + 0.1, z0], 3))
+  sheet.computeVertexNormals()
+  const sheetMesh = new Mesh(sheet, mats.water)
+  sheetMesh.name = 'spill-sheet'
+  g.add(sheetMesh)
+  // Basin: floor, outer wall, end walls, water.
+  const basinBox = (sx: number, sy: number, sz: number, cx: number, cy: number, cz: number, mat: Material) => {
+    const geo = new BoxGeometry(sx, sy, sz)
+    geo.translate(cx, cy, cz)
+    g.add(new Mesh(geo, mat))
+  }
+  const midZ = (z0 + z1) / 2, len = z1 - z0
+  basinBox(bw, 0.1, len, x0 + bw / 2, -bd - 0.05, midZ, mats.wall)
+  basinBox(0.12, bd, len + 0.24, x0 + bw + 0.06, -bd / 2, midZ, mats.wall)
+  basinBox(bw, bd, 0.12, x0 + bw / 2, -bd / 2, z0 - 0.06, mats.wall)
+  basinBox(bw, bd, 0.12, x0 + bw / 2, -bd / 2, z1 + 0.06, mats.wall)
+  const basinWater = new BoxGeometry(bw, 0.01, len)
+  basinWater.translate(x0 + bw / 2, -bd + 0.1, midZ)
+  g.add(new Mesh(basinWater, mats.water))
+  return g
+}
+
 /** The faces along the side cut: earth either side of the pool, and the water's edge. */
-function section(m: Pool3DModel, cutY: number, toWorld: (p: Pt) => [number, number]): Group {
+function section(m: Pool3DModel, cutY: number, toWorld: (p: Pt) => [number, number], mats: PoolMaterials): Group {
   const g = new Group()
   g.name = 'section'
   g.visible = false
@@ -445,26 +814,23 @@ function section(m: Pool3DModel, cutY: number, toWorld: (p: Pt) => [number, numb
   const [, z] = toWorld([0, cutY])
   const zFace = z - 0.002 // just behind the cut plane, so it isn't cut away itself
   const toX = (x: number) => toWorld([x, cutY])[0]
+  const xEnd = b.x1 + (m.infinity ? BASIN.width : 0) + 1
   // Earth: the band from the deck down past the floor, with the pool's spans cut out.
-  const earth = new Shape([new Vector2(toX(b.x0 - 1), 0), new Vector2(toX(b.x1 + 1), 0), new Vector2(toX(b.x1 + 1), bottom), new Vector2(toX(b.x0 - 1), bottom)])
+  const earth = new Shape([new Vector2(toX(b.x0 - 1), 0), new Vector2(toX(xEnd), 0), new Vector2(toX(xEnd), bottom), new Vector2(toX(b.x0 - 1), bottom)])
   for (const [x0, x1] of spans) earth.holes.push(new Path([new Vector2(toX(x0), 0), new Vector2(toX(x0), -m.depth), new Vector2(toX(x1), -m.depth), new Vector2(toX(x1), 0)]))
   const earthGeo = new ShapeGeometry(earth)
   earthGeo.translate(0, 0, zFace)
-  g.add(new Mesh(earthGeo, new MeshStandardMaterial({ color: COLORS.earth, roughness: 1, side: DoubleSide })))
+  g.add(new Mesh(earthGeo, mats.earth))
   for (const [x0, x1] of spans) {
     const water = new BoxGeometry(toX(x1) - toX(x0), m.depth + WATER_LEVEL, 0.001)
     water.translate((toX(x0) + toX(x1)) / 2, (WATER_LEVEL - m.depth) / 2, zFace)
-    g.add(new Mesh(water, new MeshStandardMaterial({ color: COLORS.water, transparent: true, opacity: 0.35, depthWrite: false })))
+    g.add(new Mesh(water, mats.sectionWater))
   }
   return g
 }
 
-function disposeTree(root: Object3D) {
+function disposeGeometry(root: Object3D) {
   root.traverse((o) => {
-    if (o instanceof Mesh) {
-      o.geometry.dispose()
-      const ms = Array.isArray(o.material) ? o.material : [o.material]
-      ms.forEach((x: Material) => x.dispose())
-    }
+    if (o instanceof Mesh) o.geometry.dispose()
   })
 }

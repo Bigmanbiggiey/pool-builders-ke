@@ -107,9 +107,9 @@ Water is most of what makes it look real, so most of the effort goes there. In o
 | **Quality tiers:** pick a tier on open, time the first 60 frames, drop a tier when slow, never climb back | `lib/pool3d/quality.ts` | Vitest: tier choice from chip names and frame times; never climbs back |
 | **Sky and light:** procedural sky to scene lighting (PMREM), a sun direction light, ACES or AgX tone mapping | `lib/pool3d/sky.ts` | Visual check; Playwright: no network request for lighting |
 | **Time of day:** a slider (morning, noon, golden hour, night) that moves the sun with an equatorial path. Night turns on the pool and deck lights in the chosen light colour. Replaces the Day / Dusk switch; Lights picks night | `sky.ts`, `scene.ts` | Playwright: the canvas gets darker towards night |
-| **Water shader:** screen-space refraction, Beer–Lambert absorption (finish colour and real depth), shader waves with two scrolling ripple maps, looping caustics texture on the floor and walls. High tier adds planar reflection with Fresnel, and true caustics | `lib/pool3d/water.ts`, `static/pool3d/caustics.webp` | Phone tier at 4× CPU throttle: frames below 20 ms; a 1.0 → 2.4 m pool is darker at the deep end |
+| **Water shader:** screen-space refraction, Beer–Lambert absorption (finish colour and real depth), shader waves with two scrolling ripple maps, caustics on the floor and walls. *Built:* refraction, absorption and the Fresnel sky reflection come from Three.js transmission (MeshPhysicalMaterial); the ripple map and the caustics are made in code, so there is no texture to download | `lib/pool3d/water.ts` | Phone tier at 4× CPU throttle: frames below 20 ms; a 1.0 → 2.4 m pool is darker at the deep end |
 | **Tap the water to ripple:** up to 4 expanding rings in the shader | `water.ts`, `Pool3D.tsx` | Vitest: ring lifetime; a tap that is part of a drag makes no ripple |
-| **Shadows and final pass:** one shadow map fitted to the pool (blobs on the lowest setting); vignette and grain in one pass; bloom and SSAO on High only | `scene.ts`, `lib/pool3d/post.ts` | Visual check per tier |
+| **Shadows and final pass:** one shadow map fitted to the pool (blobs on the lowest setting); vignette and grain; bloom on High only. *Built:* vignette and grain are a CSS overlay (no GPU cost); bloom is its own small chunk (`bloom.ts`, 4.6 KB), loaded only on High | `scene.ts`, `lib/pool3d/bloom.ts`, `Pool3D.tsx` | Visual check per tier |
 | **Photo mode:** one frame at High quality for Share picture and Save as PDF, on any tier | `lib/pool3d/snapshot.ts` | Playwright: the snapshot is 1080 px wide and the view returns to its own tier afterwards |
 | Live changes: walls slide, extras rise into place, about 400 ms; they jump under reduced motion. Changing a material crossfades it on the pool | `scene.ts` | Vitest on the tween helper |
 | Infinity edge with catch basin; jacuzzi with bubbles; steps; deck | `geometry.ts`, `props.ts` | Vitest |
@@ -239,6 +239,7 @@ Two weeks after launch, in Plausible:
 - **Sound** (lapping water, birds): optional toggle, off by default.
 - **KTX2 textures and `'wasm-unsafe-eval'`:** only if phones run out of graphics memory.
 - **Furniture models and trees** beyond the simple shapes made in code.
+- **High-tier extras not built in G3:** planar reflection of the deck and person (the sky reflects already), true caustics from the water surface, and SSAO. Worth it only if the High tier looks flat next to a real photo.
 - **Diving board, waterfalls, swim-up bar, sound:** later feature library.
 - **Collaborative edits** (builder returns a revised design to the customer): after L proves useful.
 
