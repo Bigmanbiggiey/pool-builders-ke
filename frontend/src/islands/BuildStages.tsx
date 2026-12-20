@@ -61,7 +61,7 @@ export function BuildStages({ stages }: BuildStagesProps) {
               <text x="247" y="170" textAnchor="middle" fontSize="15" fontWeight="600" fill="#E3F6FA">Shape, size &amp; depth to suit your site</text>
             </g>
           </g>
-          <text x="0" y="40" fontSize="12" fill="#66D4E8" fontFamily="IBM Plex Mono, monospace">GROUND LEVEL</text>
+          <text x="0" y="40" fontSize="12" fill="#66D4E8" className="font-mono">GROUND LEVEL</text>
         </svg>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <p className="m-0 text-[15px] text-mist" aria-live="polite">

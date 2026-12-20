@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PhotoUploader } from '../islands/PhotoUploader'
 import { fitWithin, formatBytes } from '../lib/shrink'

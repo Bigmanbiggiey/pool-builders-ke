@@ -4,7 +4,7 @@
     <h2 class="mt-2.5 mb-2.5 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">Every stage matters.</h2>
     <p class="mb-10 max-w-[640px] text-lg leading-normal text-slate md:text-[19px]">You thought building a pool was just digging a hole? Step through it: this is how SPBK builds pools that are made to last.</p>
     {{ stages_props|json_script:"stages-props" }}
-    <div data-island="BuildStages" data-props="stages-props">
+    <div data-island="BuildStages" data-props="stages-props" class="island-reserve [--reserve:1180px] md:[--reserve:1200px] lg:[--reserve:1360px] duo:[--reserve:720px]">
       <ol data-fallback class="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
         {% for s in stages %}
         <li class="flex gap-3.5 rounded-[18px] bg-paper px-4 py-3">

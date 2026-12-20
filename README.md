@@ -2,6 +2,8 @@
 
 Website for Swimming Pool Builders Kenya Ltd, direction E ("Blueprint × Splash").
 Django serves every page as HTML; React islands (Vite + TypeScript) add the interactive parts.
+The islands are written against React's API but run on Preact (`preact/compat`, about 60 KB less JavaScript);
+tests use `@testing-library/preact`. Fonts are self-hosted from `@fontsource` packages (no Google requests).
 Plan and decisions: [PLAN.md](PLAN.md). Deployment: [deploy/README.md](deploy/README.md).
 
 ## Run it locally
@@ -38,7 +40,10 @@ cd backend && .venv/Scripts/python -m pytest           # pages, leads API, visib
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-CI runs the same on every push (`.github/workflows/ci.yml`).
+CI runs the same on every push (`.github/workflows/ci.yml`), plus Lighthouse on the production build
+(phone profile; fails under performance 90, accessibility 95, SEO 95, CLS 0.1, or 150 KB of JS).
+Run it locally: build the frontend, start `sh tools/lighthouse-serve.sh` (set `PYTHON` to the venv's python,
+and on Windows `LIGHTHOUSE_DB` to a writable path), then `npx @lhci/cli@0.15 autorun`.
 
 ## Access levels
 

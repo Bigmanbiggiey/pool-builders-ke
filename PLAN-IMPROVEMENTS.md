@@ -50,6 +50,13 @@ About **7–9 working days** in all. A and B first (launch blockers and speed), 
 | 10 | `content-visibility: auto` | On `#e-prices`, `#e-work`, `#e-faq` and `#e-cta` only (never the hero, designer or stages), each with `contain-intrinsic-size: auto <measured height>`. Measure the heights at 390 and 1280 px first. Then tab through the whole page with the keyboard to confirm nothing is skipped |
 | 11 | Lighthouse CI | `@lhci/cli` job in `.github/workflows/ci.yml`: build the frontend, run Django with SQLite, test `/`, `/design/`, `/swimming-pool-cost-kenya/` on the mobile profile. Fail under: performance 90, accessibility 95, SEO 95; JS budget 150 KB gzipped on `/` |
 
+**Status 2026-12-19: built** on `improve/b-speed`. Results (local Lighthouse, phone profile, production build): home 98 / 100 / 100 / 100 (perf / a11y / best practices / SEO), `/design/` 99, cost guide 98; LCP 2.1–2.3 s, CLS 0, TBT 0. JavaScript on the home page 80 KB → 21 KB gzipped (Preact 11 kept: all tests pass unchanged apart from switching to `@testing-library/preact`, and every island checked by hand). No third-party requests.
+Changes from the plan:
+- #8 uses **cap-height**, not x-height, and a value per font family (`font-size-adjust` inherits): both variable fonts vary x-height by weight/optical size (MVAR `xhgt`), cap-height is fixed, so the loaded fonts render unchanged (checked: identical boxes) while the fallback now matches (fonts blocked: the H1 no longer wraps to an extra line).
+- #10 found and fixed a bigger pre-existing problem: the designer and stages islands grew by up to 1,100 px on mount, shifting everything below and making `/#e-faq` links land 1,150 px short. Islands now reserve their space while JS loads (`html.js .island-reserve`, released after 6 s or on failure). `contain-intrinsic-size` values are content heights (padding excluded). Two named breakpoints (`duo` 1100px, `wide` 1140px) match where the islands go side by side; they are in rem so Tailwind orders them after `md`/`lg`.
+- #7 has no `@fontsource` CSS imports: hand-written latin-only `@font-face` rules point at the package files. Bricolage (78 KB, with optical sizes) is the biggest font; trimming its weight range is a possible later win.
+- HTML compression is reported by Lighthouse only because Django's runserver doesn't compress; Caddy does in production.
+
 **Done when** Lighthouse CI passes, the home page makes no request to Google, and (if Preact stays) the build output shows the drop.
 
 ## C. SEO

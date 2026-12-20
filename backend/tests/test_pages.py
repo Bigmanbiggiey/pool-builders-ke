@@ -167,3 +167,14 @@ def test_project_share_image_is_its_cover(client):
 def test_cache_is_shared_between_workers(settings):
     # A per-process cache would multiply the lead rate limit by the gunicorn worker count.
     assert settings.CACHES["default"]["BACKEND"] == "django.core.cache.backends.db.DatabaseCache"
+
+
+def test_fonts_are_self_hosted(client):
+    # No third-party font requests (speed on mobile data, and visitors' IPs stay off Google).
+    for url in ["/", "/faq/", "/studio/login/"]:
+        html = client.get(url, follow=True).content.decode()
+        assert "fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html
+    home = client.get("/").content.decode()
+    assert re.search(r'<link rel="preload" href="[^"]*bricolage-grotesque[^"]*\.woff2" as="font" type="font/woff2" crossorigin>', home)
+    # Islands reserve their space only when JavaScript runs.
+    assert 'classList.add("js")' in home and "island-reserve" in home

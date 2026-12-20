@@ -1,7 +1,7 @@
 # Swimming Pool Builders Kenya (SPBK) — client project
 
 Potential client. Kenyan swimming-pool construction company that today lives on TikTok and X.
-Scope: a website. **Direction E (Blueprint × Splash) approved 2026-12-17.** Stack: Django + React-TypeScript + PostgreSQL.
+Scope: a website. **Direction E (Blueprint × Splash) approved 2026-12-17.** Stack: Django + React-TypeScript + PostgreSQL (islands run on Preact via `preact/compat` since 2026-12-19: same React API, ~60 KB less JS).
 Build plan: `PLAN.md` (Django templates + React islands via django-vite; Django admin as CMS; leads logged then sent to WhatsApp).
 Competitor research: `research/pool-builder-websites-2026-12-17.md`.
 Build started 2026-12-17: code in `backend/` + `frontend/`, how to run in `README.md`. Hosting VPS + Cloudflare, analytics Plausible.

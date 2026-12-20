@@ -1,13 +1,15 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import preact from '@preact/preset-vite'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
 // Builds into backend/static/dist; django-vite reads the manifest.
+// Islands are written against React's API but run on Preact (preact/compat, aliased by the preset):
+// about 60 KB less JavaScript (gzipped) on every page, which matters on mobile data.
 export default defineConfig({
   base: '/static/dist/',
-  plugins: [react(), tailwindcss()],
+  plugins: [preact(), tailwindcss()],
   server: {
     port: 5173,
     strictPort: true,

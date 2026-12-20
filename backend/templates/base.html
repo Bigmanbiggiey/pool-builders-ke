@@ -2,6 +2,7 @@
 <html lang="en-KE">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Swimming pool builders in Kenya | {{ site.business_name }}{% endblock %}</title>
 <meta name="description" content="{% block description %}We design, excavate, build and finish swimming pools, infinity pools and jacuzzis in all 47 counties of Kenya. Free quote on WhatsApp {{ site.phone_display }}.{% endblock %}">
@@ -20,9 +21,8 @@
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="{% static 'icons/icon.svg' %}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+{# Headline font: the H1 is the largest thing on the first screen, so fetch its font first. #}
+<link rel="preload" href="{% vite_asset_url 'node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
 {% vite_hmr_client %}{% vite_react_refresh %}
 {% vite_asset 'src/main.ts' %}
 {% if PLAUSIBLE_DOMAIN %}<script defer data-domain="{{ PLAUSIBLE_DOMAIN }}" src="{{ PLAUSIBLE_SCRIPT }}"></script>
