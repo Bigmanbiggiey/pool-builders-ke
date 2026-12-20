@@ -47,7 +47,7 @@ describe('quality tiers', () => {
     expect(lower('low')).toBe('low')
     expect(TIERS.phone.pixelRatio).toBeLessThan(TIERS.high.pixelRatio)
     expect(TIERS.low.shadowMap).toBe(0)
-    expect(TIERS.phone.bloom).toBe(false)
+    expect(TIERS.low.caustics).toBe(false)
   })
 })
 

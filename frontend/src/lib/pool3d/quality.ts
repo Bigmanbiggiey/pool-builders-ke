@@ -12,15 +12,14 @@ export interface TierSettings {
   /** Resolution of the refraction image, as a share of the canvas. */
   transmissionScale: number
   caustics: boolean
-  bloom: boolean
   /** Draw idle frames (only the water moving) at most this often, in ms. */
   idleFrameMs: number
 }
 
 export const TIERS: Record<Tier, TierSettings> = {
-  high: { pixelRatio: 2, shadowMap: 2048, transmissionScale: 1, caustics: true, bloom: true, idleFrameMs: 0 },
-  phone: { pixelRatio: 1.5, shadowMap: 1024, transmissionScale: 0.5, caustics: true, bloom: false, idleFrameMs: 32 },
-  low: { pixelRatio: 1, shadowMap: 0, transmissionScale: 0.35, caustics: false, bloom: false, idleFrameMs: 48 },
+  high: { pixelRatio: 2, shadowMap: 2048, transmissionScale: 1, caustics: true, idleFrameMs: 0 },
+  phone: { pixelRatio: 1.5, shadowMap: 1024, transmissionScale: 0.5, caustics: true, idleFrameMs: 32 },
+  low: { pixelRatio: 1, shadowMap: 0, transmissionScale: 0.35, caustics: false, idleFrameMs: 48 },
 }
 
 const ORDER: Tier[] = ['high', 'phone', 'low']

@@ -25,11 +25,16 @@ export function nearestTime(hour: number): TimeId {
   return TIMES.reduce((best, t) => (Math.abs(t.hour - hour) < Math.abs(best.hour - hour) ? t : best)).id
 }
 
-/** Direction to the sun (world: −x is east, y up), and how high it is in degrees.
- *  Below the horizon after sunset. A slight tilt to the side so noon shadows aren't perfectly round. */
-export function sunAt(hour: number): { dir: Vector3; elevation: number } {
+/** Direction to the sun, and how high it is in degrees. Below the horizon after sunset. A slight
+ *  tilt towards north so noon shadows aren't perfectly round.
+ *  `north`: degrees clockwise from the top of the garden sketch (world −z). Without a sketch the
+ *  shallow end (−x) faces east. */
+export function sunAt(hour: number, north = 180): { dir: Vector3; elevation: number } {
   const a = (Math.PI * (hour - SUNRISE)) / (SUNSET - SUNRISE)
-  const dir = new Vector3(-Math.cos(a), Math.sin(a), 0.18).normalize()
+  const n = (north * Math.PI) / 180
+  const N = new Vector3(Math.sin(n), 0, -Math.cos(n)) // north on the ground
+  const E = new Vector3(Math.cos(n), 0, Math.sin(n)) // east: north turned a quarter clockwise
+  const dir = E.multiplyScalar(Math.cos(a)).add(N.multiplyScalar(0.18)).setY(Math.sin(a)).normalize()
   return { dir, elevation: (Math.asin(dir.y) * 180) / Math.PI }
 }
 
@@ -92,8 +97,8 @@ export class SkyLight {
   }
 
   /** Point the sun and rebuild the environment light. */
-  setHour(hour: number): void {
-    const { dir } = sunAt(hour)
+  setHour(hour: number, north?: number): void {
+    const { dir } = sunAt(hour, north)
     this.sky.material.uniforms.sunPosition.value.copy(dir)
     this.envSky.material.uniforms.sunPosition.value.copy(dir)
     const next = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000).texture

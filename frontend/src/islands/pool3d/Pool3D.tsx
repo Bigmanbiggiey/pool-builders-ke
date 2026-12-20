@@ -234,7 +234,7 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady }: Poo
         <div ref={grainRef} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl opacity-[0.03] mix-blend-overlay" />
         {/* Metre labels: HTML over the canvas, so they stay readable at any size; placed every frame. */}
         <div ref={labelsRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          {(['length', 'width', 'person'] as const).map((id) => (
+          {(['length', 'width', 'person', 'shallow', 'deep'] as const).map((id) => (
             <span
               key={id}
               data-label={id}

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL, type Design } from '../lib/designer'
-import { boxOf, DECK_MARGIN, DEPTH, L_ARM, outline, poolModel, steps } from '../lib/pool3d/geometry'
+import { boxOf, DECK_MARGIN, L_ARM, outline, poolModel, steps } from '../lib/pool3d/geometry'
 import { resetSupports3D, supports3D } from '../lib/pool3d/support'
 
 const design = (d: Partial<Design>): Design => ({ ...INITIAL, ...d })
@@ -46,7 +46,7 @@ describe('pool3d geometry (metres)', () => {
     const s = steps('rectangle', 8, 4)
     expect(s).toHaveLength(3)
     expect(s.map((x) => x.top)).toEqual([-0.35, -0.7, -1.05])
-    expect(s.every((x) => x.x0 === 0 && x.top > -DEPTH)).toBe(true)
+    expect(s.every((x) => x.x0 === 0 && x.top > -1.4)).toBe(true)
     expect(steps('freeform', 8, 4)).toEqual([])
     expect(poolModel(design({ shape: 'freeform', extras: ['steps'] })).steps).toEqual([])
   })

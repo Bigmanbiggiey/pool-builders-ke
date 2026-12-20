@@ -7,7 +7,7 @@
  *  Coordinates: x runs along the length (0 → len), y across the width (0 → wid), like the plan
  *  (y grows towards the viewer). Depths are negative z, in metres below the deck. */
 
-import type { Design } from '../designer'
+import { depthOf, type Depth, type Design } from '../designer'
 
 export type Pt = readonly [number, number]
 
@@ -19,8 +19,10 @@ export interface Pool3DModel {
   len: number
   wid: number
   outline: Pt[]
-  /** Illustration depth until the depth options arrive (phase H). */
+  /** The deepest point, metres. */
   depth: number
+  /** The visitor's depth choice; depthAt() reads it along the length. */
+  profile: Depth
   infinity: boolean
   steps: Step[]
   jacuzzi: { cx: number; cy: number; r: number; height: number } | null
@@ -30,10 +32,8 @@ export interface Pool3DModel {
   bounds: Box
 }
 
-export const DEPTH = 1.4
 export const DECK_MARGIN = 1.5
 export const L_ARM = 0.42
-const STEP_RISE = 0.35
 const JACUZZI = { cx: -1.6, cy: 1.1, r: 1, height: 0.45 }
 
 /** The freeform curve of the plan, as four cubic Bézier segments in a 1 × 1 box. */
@@ -67,13 +67,66 @@ export function outline(shape: Design['shape'], len: number, wid: number, sample
   return [[0, 0], [len, 0], [len, wid], [0, wid]]
 }
 
-/** Three steps down from the shallow end (x = 0), near the y = wid side, like the plan. Freeform has none. */
-export function steps(shape: Design['shape'], len: number, wid: number): Step[] {
+/** Three steps down from the shallow end (x = 0), near the y = wid side, like the plan. Freeform has
+ *  none. Each step is a quarter of the shallow end's depth, so they fit any depth. */
+export function steps(shape: Design['shape'], len: number, wid: number, shallow = 1.4): Step[] {
   if (shape === 'freeform') return []
   const arm = shape === 'l-shape' ? L_ARM * len : len
   const tread = Math.min(0.45, (arm * 0.8) / 3)
   const span = Math.min(1.8, shape === 'l-shape' ? wid * 0.45 : wid * 0.6)
-  return [1, 2, 3].map((k) => ({ x0: 0, x1: tread * k, y0: wid - span, y1: wid, top: -Math.round(STEP_RISE * k * 100) / 100 }))
+  const rise = shallow / 4
+  return [1, 2, 3].map((k) => ({ x0: 0, x1: tread * k, y0: wid - span, y1: wid, top: -Math.round(rise * k * 100) / 100 }))
+}
+
+/* ---------- Depth along the pool ---------- */
+
+/** Where the deep end's drop starts and ends, as shares of the length. */
+export const DROP = { from: 0.5, to: 0.8 } as const
+
+/** Depth in metres at a point x along the length (the steps end is x = 0). */
+export function depthAt(p: Depth, x: number, len: number): number {
+  const t = Math.min(1, Math.max(0, x / len))
+  if (p.mode === 'same' || p.shallow === p.deep) return p.shallow
+  if (p.mode === 'slope') return p.shallow + (p.deep - p.shallow) * t
+  if (t <= DROP.from) return p.shallow
+  if (t >= DROP.to) return p.deep
+  return p.shallow + ((p.deep - p.shallow) * (t - DROP.from)) / (DROP.to - DROP.from)
+}
+
+/** The x positions where the floor bends: between them the floor is flat or one straight slope. */
+export const kneesOf = (p: Depth, len: number): number[] =>
+  p.mode === 'deep' && p.shallow !== p.deep ? [DROP.from * len, DROP.to * len] : []
+
+/** Adds points where the outline crosses each knee, so walls and floor bend there too. */
+export function densify(pts: readonly Pt[], xs: readonly number[]): Pt[] {
+  if (!xs.length) return pts.slice()
+  const out: Pt[] = []
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]
+    out.push(a)
+    const cross = xs
+      .filter((x) => (a[0] < x && b[0] > x) || (b[0] < x && a[0] > x))
+      .map((x) => (x - a[0]) / (b[0] - a[0]))
+      .sort((p, q) => p - q)
+    for (const t of cross) out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+  })
+  return out
+}
+
+/** The part of a polygon between x0 and x1 (Sutherland–Hodgman against two vertical lines). */
+export function clipStrip(pts: readonly Pt[], x0: number, x1: number): Pt[] {
+  const clip = (poly: Pt[], keep: (p: Pt) => boolean, cut: (a: Pt, b: Pt) => Pt): Pt[] => {
+    const out: Pt[] = []
+    poly.forEach((a, i) => {
+      const b = poly[(i + 1) % poly.length]
+      const ka = keep(a), kb = keep(b)
+      if (ka) out.push(a)
+      if (ka !== kb) out.push(cut(a, b))
+    })
+    return out
+  }
+  const at = (x: number) => (a: Pt, b: Pt): Pt => [x, a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])]
+  return clip(clip(pts.slice(), (p) => p[0] >= x0, at(x0)), (p) => p[0] <= x1, at(x1))
 }
 
 /** Underwater lamps on the walls. */
@@ -86,6 +139,7 @@ export function lamps(shape: Design['shape'], len: number, wid: number): Pt[] {
 export function poolModel(d: Design): Pool3DModel {
   const extras = new Set(d.extras)
   const { len, wid, shape } = d
+  const profile = depthOf(d)
   const infinity = shape === 'infinity'
   const jacuzzi = extras.has('jacuzzi') ? { ...JACUZZI } : null
   const hasDeck = extras.has('deck')
@@ -109,9 +163,10 @@ export function poolModel(d: Design): Pool3DModel {
     len,
     wid,
     outline: outline(shape, len, wid),
-    depth: DEPTH,
+    depth: Math.max(profile.shallow, profile.deep),
+    profile,
     infinity,
-    steps: extras.has('steps') ? steps(shape, len, wid) : [],
+    steps: extras.has('steps') ? steps(shape, len, wid, profile.shallow) : [],
     jacuzzi,
     lamps: extras.has('lights') ? lamps(shape, len, wid) : [],
     deck,

@@ -8,15 +8,25 @@ export interface DesignerChoice {
   location: string
   /** Material studio lines ("Look: Diani", "Finish: …"), from materialLines(). */
   materials?: string[]
+  use?: 'home' | 'hotel'
+  /** "1.0 m to 1.8 m" */
+  depth?: string
+  /** "38,400 litres" */
+  water?: string
+  /** "20 × 18 m plot, house, 1 tree, gate, boundary wall" */
+  garden?: string
 }
 
 export function designerMessage(c: DesignerChoice): string {
   return [
-    'Hi SPBK! I designed a pool on your website.',
+    c.use === 'hotel' ? 'Hi SPBK! I designed a pool for a hotel or business on your website.' : 'Hi SPBK! I designed a pool on your website.',
     `Shape: ${c.shape}`,
     `Size: ${c.size}, about ${c.dims}`,
+    ...(c.depth ? [`Depth: ${c.depth}`] : []),
+    ...(c.water ? [`Water: about ${c.water}`] : []),
     `Extras: ${c.extras.length ? c.extras.join(', ') : 'none'}`,
     ...(c.materials ?? []),
+    ...(c.garden ? [`Garden sketch: ${c.garden}`] : []),
     `Location: ${c.location.trim() || '(not given yet)'}`,
     'Please send me a free quote.',
   ].join('\n')

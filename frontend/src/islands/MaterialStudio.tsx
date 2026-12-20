@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import {
-  LAYER_HINTS, LAYER_NAMES, LAYERS, lookOf, lookStack, pickOf, resolve, swatchBackground,
+  LAYER_HINTS, LAYER_NAMES, LAYERS, lookOf, pickOf, resolve,
   type Catalogue, type Layer, type Look, type MaterialPick,
 } from '../lib/materials'
+import { lookStack, swatchBackground } from '../lib/swatches'
 
 export interface MaterialStudioProps {
   catalogue: Catalogue

@@ -2,9 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
 import { designQuery, INITIAL, parseDesign } from '../lib/designer'
 import {
-  lookOf, materialLines, parsePick, pickParam, resolve, swatchBackground, validPick,
+  lookOf, materialLines, parsePick, pickParam, resolve, validPick,
   type Catalogue, type MaterialOption, type Pattern,
 } from '../lib/materials'
+import { swatchBackground } from '../lib/swatches'
 import { offsetOutline, signedArea } from '../lib/pool3d/geometry'
 import { PoolDesigner } from '../islands/PoolDesigner'
 
@@ -85,9 +86,10 @@ describe('PoolDesigner material studio', () => {
     expect(send()).not.toContain('Finish:')
   })
 
-  it('applies a look, then fine-tunes one surface, then compares back', () => {
+  it('applies a look, then fine-tunes one surface, then compares back', async () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" materials={CAT} />)
-    fireEvent.click(screen.getByRole('radio', { name: /Diani/ }))
+    // The studio is its own chunk, loaded just after the designer.
+    fireEvent.click(await screen.findByRole('radio', { name: /Diani/ }))
     expect(send()).toContain('Look: Diani\nFinish: Classic white plaster\nWaterline: Blue glass mosaic')
     expect(window.location.search).toContain('m=white-plaster,blue-mosaic,coral-stone,coral-stone,warm')
     // The plan takes the picked colours.

@@ -9,12 +9,19 @@ import re
 from dataclasses import dataclass
 from math import floor, isfinite
 
+from .pool_metrics import Depth, pool_metrics
+
 SHAPES = {"rectangle": "Rectangle", "l-shape": "L-shape", "freeform": "Freeform", "infinity": "Infinity edge"}
 SHAPE_PHRASE = {"rectangle": "A rectangle", "l-shape": "An L-shape", "freeform": "A freeform", "infinity": "An infinity-edge"}
 SIZES = {"plunge": ("Plunge", 4.0, 3.0), "family": ("Family", 8.0, 4.0), "large": ("Large", 10.0, 5.0)}
 EXTRAS = {"jacuzzi": "Jacuzzi", "steps": "Steps", "lights": "Lights", "deck": "Deck"}
 LEN_MIN, LEN_MAX, WID_MIN, WID_MAX, STEP = 2.0, 25.0, 2.0, 12.0, 0.5
-KEYS = ("shape", "size", "x", "l", "w", "m")
+KEYS = ("shape", "size", "x", "l", "w", "m", "d", "u", "g")
+DEPTH_MODES = ("same", "slope", "deep")
+DEPTH_MIN, DEPTH_MAX = 0.6, 3.0
+USE_START = {"home": Depth("same", 1.2, 1.2), "hotel": Depth("slope", 1.0, 1.8)}
+_NUM = r"(\d{1,2}(?:\.5)?)"
+_GARDEN = re.compile(rf"^{_NUM}x{_NUM}:{_NUM},{_NUM}:(\d{{1,3}}):([01]):((?:[htg]{_NUM},{_NUM};?)*)$")
 MATERIAL_LAYERS = ("finish", "waterline", "coping", "decking", "glow")
 _KEY = re.compile(r"^[a-z0-9-]{1,40}$")
 
@@ -44,6 +51,25 @@ class SharedDesign:
     # One option key per layer (MATERIAL_LAYERS order), or None when nothing was picked.
     # Only the shape is checked here; the view keeps keys that exist in the catalogue.
     materials: tuple[str, ...] | None = None
+    depth: Depth | None = None
+    use: str = "home"
+    # The garden sketch as its link value (g=…), checked for shape; None without a sketch.
+    garden: str | None = None
+
+    @property
+    def depth_or_start(self) -> Depth:
+        return self.depth or USE_START[self.use]
+
+    @property
+    def depth_text(self) -> str:
+        d = self.depth_or_start
+        if d.mode == "same" or d.shallow == d.deep:
+            return f"{d.shallow:.1f} m all over"
+        return f"{d.shallow:.1f} m to {d.deep:.1f} m"
+
+    @property
+    def litres(self) -> int:
+        return pool_metrics(self.shape, self.length, self.width, self.depth_or_start).litres
 
     @property
     def preset(self) -> str | None:
@@ -70,16 +96,23 @@ class SharedDesign:
     def query(self) -> str:
         size = f"size={self.preset}" if self.preset else f"l={_num(self.length)}&w={_num(self.width)}"
         picks = f"&m={','.join(self.materials)}" if self.materials else ""
-        return f"shape={self.shape}&{size}&x={','.join(self.extras)}{picks}"
+        depth = f"&d={self.depth.mode}-{_num(self.depth.shallow)}-{_num(self.depth.deep)}" if self.depth else ""
+        use = "&u=hotel" if self.use == "hotel" else ""
+        garden = f"&g={self.garden}" if self.garden else ""
+        return f"shape={self.shape}&{size}&x={','.join(self.extras)}{picks}{depth}{use}{garden}"
 
     @property
     def message(self) -> str:
         """The WhatsApp text, as designerMessage() writes it (no location yet)."""
         extras = ", ".join(self.extra_labels) or "none"
+        first = ("Hi SPBK! I designed a pool for a hotel or business on your website." if self.use == "hotel"
+                 else "Hi SPBK! I designed a pool on your website.")
         return "\n".join([
-            "Hi SPBK! I designed a pool on your website.",
+            first,
             f"Shape: {SHAPES[self.shape]}",
             f"Size: {self.size_label}, about {self.dims}",
+            f"Depth: {self.depth_text}",
+            f"Water: about {self.litres:,} litres",
             f"Extras: {extras}",
             "Location: (not given yet)",
             "Please send me a free quote.",
@@ -107,4 +140,20 @@ def parse_design(params) -> SharedDesign | None:
         extras = DEFAULT_EXTRAS
     picks = tuple(params.get("m", "").split(","))
     materials = picks if len(picks) == len(MATERIAL_LAYERS) and all(_KEY.match(k) for k in picks) else None
-    return SharedDesign(shape, length, width, extras, materials)
+    return SharedDesign(shape, length, width, extras, materials, _depth(params.get("d", "")),
+                        "hotel" if params.get("u") == "hotel" else "home",
+                        params.get("g") if _GARDEN.match(params.get("g", "")) else None)
+
+
+def _depth(value: str) -> Depth | None:
+    """d=slope-1-1.8: on the 0.1 m grid, inside the limits, deep never shallower (as fitDepth)."""
+    m = re.fullmatch(r"(same|slope|deep)-(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)", value)
+    if not m:
+        return None
+
+    def tenth(n: float) -> float:
+        return floor(min(DEPTH_MAX, max(DEPTH_MIN, n)) * 10 + 0.5) / 10
+
+    shallow = tenth(float(m[2]))
+    deep = shallow if m[1] == "same" else max(shallow, tenth(float(m[3])))
+    return Depth(m[1], shallow, deep)

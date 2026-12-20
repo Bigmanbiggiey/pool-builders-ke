@@ -109,7 +109,7 @@ Water is most of what makes it look real, so most of the effort goes there. In o
 | **Time of day:** a slider (morning, noon, golden hour, night) that moves the sun with an equatorial path. Night turns on the pool and deck lights in the chosen light colour. Replaces the Day / Dusk switch; Lights picks night | `sky.ts`, `scene.ts` | Playwright: the canvas gets darker towards night |
 | **Water shader:** screen-space refraction, Beer–Lambert absorption (finish colour and real depth), shader waves with two scrolling ripple maps, caustics on the floor and walls. *Built:* refraction, absorption and the Fresnel sky reflection come from Three.js transmission (MeshPhysicalMaterial); the ripple map and the caustics are made in code, so there is no texture to download | `lib/pool3d/water.ts` | Phone tier at 4× CPU throttle: frames below 20 ms; a 1.0 → 2.4 m pool is darker at the deep end |
 | **Tap the water to ripple:** up to 4 expanding rings in the shader | `water.ts`, `Pool3D.tsx` | Vitest: ring lifetime; a tap that is part of a drag makes no ripple |
-| **Shadows and final pass:** one shadow map fitted to the pool (blobs on the lowest setting); vignette and grain; bloom on High only. *Built:* vignette and grain are a CSS overlay (no GPU cost); bloom is its own small chunk (`bloom.ts`, 4.6 KB), loaded only on High | `scene.ts`, `lib/pool3d/bloom.ts`, `Pool3D.tsx` | Visual check per tier |
+| **Shadows and final pass:** one shadow map fitted to the pool (blobs on the lowest setting); vignette and grain; bloom on High only. *Built:* vignette and grain are a CSS overlay (no GPU cost). *Bloom removed in H:* it spread the bright sky over the whole frame in the side cut and eye-level views | `scene.ts`, `lib/pool3d/bloom.ts`, `Pool3D.tsx` | Visual check per tier |
 | **Photo mode:** one frame at High quality for Share picture and Save as PDF, on any tier | `lib/pool3d/snapshot.ts` | Playwright: the snapshot is 1080 px wide and the view returns to its own tier afterwards |
 | Live changes: walls slide, extras rise into place, about 400 ms; they jump under reduced motion. Changing a material crossfades it on the pool | `scene.ts` | Vitest on the tween helper |
 | Infinity edge with catch basin; jacuzzi with bubbles; steps; deck | `geometry.ts`, `props.ts` | Vitest |
@@ -122,7 +122,7 @@ Water is most of what makes it look real, so most of the effort goes there. In o
 | **Depth**, three choices plus steppers (0.1 m steps, 0.6–3.0 m): *Same depth* (starts at 1.2 m), *Shallow to deep* (starts at 1.0 → 1.8 m, slope down the length), *Deep end* (starts at 1.2 → 2.4 m, with the drop near the far end). Side cut shows it live | `designer.ts`, `PoolDesigner.tsx`, `geometry.ts` | Vitest: deep ≥ shallow; limits hold; the floor follows the profile |
 | **Live readout** under the figure: water volume in litres and m³, and surface area in m². Computed, never estimated | `metrics.ts`, `PoolDesigner.tsx` | Vitest: an 8 × 4 × 1.2 m flat pool is 38,400 L |
 | **Home / Hotel or business** toggle: changes the default size and depth, and the WhatsApp message's first line | `designer.ts`, `messages.ts` | Vitest |
-| **Garden plot** (optional): plot size, drag the pool onto it, drop in *house*, *wall*, *tree*, *gate*, and set a north arrow so the sun falls the right way in 3D. Labelled as a sketch | `islands/designer/GardenPlot.tsx`, `scene.ts` | Playwright: the pool can't leave the plot |
+| **Garden plot** (optional): plot size, drag the pool onto it, drop in *house*, *wall*, *tree*, *gate*, and set a north arrow so the sun falls the right way in 3D. Labelled as a sketch. *Built:* its own chunk (2.7 KB), loaded when opened; adds a *From the house* spot; in the share link (`g=`) | `islands/GardenPlot.tsx`, `lib/garden.ts`, `scene.ts` | Vitest: the pool and items stay on the plot, gates on its edge |
 | The WhatsApp message gains depth, volume, use and materials | `messages.ts` | Vitest: the message stays under 1,000 characters |
 
 ## I. Free-form editor (3–4 days)
@@ -239,6 +239,7 @@ Two weeks after launch, in Plausible:
 - **Sound** (lapping water, birds): optional toggle, off by default.
 - **KTX2 textures and `'wasm-unsafe-eval'`:** only if phones run out of graphics memory.
 - **Furniture models and trees** beyond the simple shapes made in code.
+- **Bloom:** only worth bringing back with the sky kept out of it (a separate render layer).
 - **High-tier extras not built in G3:** planar reflection of the deck and person (the sky reflects already), true caustics from the water surface, and SSAO. Worth it only if the High tier looks flat next to a real photo.
 - **Diving board, waterfalls, swim-up bar, sound:** later feature library.
 - **Collaborative edits** (builder returns a revised design to the customer): after L proves useful.

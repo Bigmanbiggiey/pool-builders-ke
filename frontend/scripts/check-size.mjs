@@ -14,8 +14,10 @@ const BUDGETS = [
   // G1 measured 136 KB. The sky, water shaders and final pass (G3) are expected to take it to
   // 200–250 KB. It loads only after the 3D tap, so page speed and Lighthouse don't change.
   { entry: 'src/islands/pool3d/Pool3D.tsx', label: '3D view (Three.js)', max: 250 * KB, after: ['src/main.ts', 'src/islands/PoolDesigner.tsx'] },
-  // Was 4.6 KB before the 3D work; may grow by 5 KB at most (the switch, support check, editor hooks).
-  { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 9.6 * KB, after: null },
+  // Was 4.6 KB before the 3D work. Now also holds Home / Hotel, depth (with its side cut), the
+  // volume readout and reading shared garden sketches, which the message needs at once. The 3D view,
+  // material studio and garden editor are separate chunks. Raised from 9.6 KB in phase H.
+  { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 10.5 * KB, after: null },
 ]
 
 /** Chunks reachable through static imports. */

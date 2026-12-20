@@ -1,3 +1,4 @@
+import { gardenParam, parseGarden, type Garden } from './garden'
 import { parsePick, pickParam, type MaterialPick } from './materials'
 
 /** "Draw your pool": options, the design state, its share link and the plan geometry.
@@ -36,6 +37,50 @@ export type ExtraId = keyof typeof EXTRAS
 /** Metres. Width never exceeds length. */
 export const LIMITS = { len: { min: 2, max: 25 }, wid: { min: 2, max: 12 }, step: 0.5 } as const
 
+/* ---------- Depth ---------- */
+
+export type DepthMode = 'same' | 'slope' | 'deep'
+
+/** Depth in metres. `same`: one depth all over. `slope`: shallow at the steps end down to deep at
+ *  the far end. `deep`: shallow for half the pool, then a drop to a deep end. */
+export interface Depth {
+  mode: DepthMode
+  shallow: number
+  deep: number
+}
+
+export const DEPTH_LIMITS = { min: 0.6, max: 3, step: 0.1 } as const
+
+export const DEPTH_MODES: Record<DepthMode, { label: string; start: Depth }> = {
+  same: { label: 'Same depth', start: { mode: 'same', shallow: 1.2, deep: 1.2 } },
+  slope: { label: 'Shallow to deep', start: { mode: 'slope', shallow: 1, deep: 1.8 } },
+  deep: { label: 'Deep end', start: { mode: 'deep', shallow: 1.2, deep: 2.4 } },
+}
+
+const tenth = (n: number) => Math.round(n * 10) / 10
+
+/** Keeps depths on the 0.1 m grid, inside the limits, deep never shallower than shallow;
+ *  `same` has one depth. */
+export function fitDepth(d: Depth): Depth {
+  const clampD = (n: number) => tenth(Math.min(DEPTH_LIMITS.max, Math.max(DEPTH_LIMITS.min, n)))
+  const shallow = clampD(d.shallow)
+  const deep = d.mode === 'same' ? shallow : Math.max(shallow, clampD(d.deep))
+  return { mode: d.mode, shallow, deep }
+}
+
+export const depthText = (d: Depth): string =>
+  d.mode === 'same' || d.shallow === d.deep ? `${d.shallow.toFixed(1)} m all over` : `${d.shallow.toFixed(1)} m to ${d.deep.toFixed(1)} m`
+
+/* ---------- Use ---------- */
+
+export type Use = 'home' | 'hotel'
+export const USES: Record<Use, string> = { home: 'Home', hotel: 'Hotel or business' }
+/** A hotel's pool starts bigger and slopes to a deeper end; a home's starts as a family pool. */
+export const USE_START: Record<Use, { len: number; wid: number; depth: Depth }> = {
+  home: { len: 8, wid: 4, depth: DEPTH_MODES.same.start },
+  hotel: { len: 12, wid: 6, depth: DEPTH_MODES.slope.start },
+}
+
 export interface Design {
   shape: ShapeId
   len: number
@@ -44,9 +89,18 @@ export interface Design {
   extras: ExtraId[]
   /** Material studio picks; absent until the visitor picks a look or a surface. */
   materials?: MaterialPick
+  /** Absent means the starting depth for the use (1.2 m all over for a home). */
+  depth?: Depth
+  /** Absent means a home. */
+  use?: Use
+  /** The garden sketch; absent until the visitor opens it. */
+  garden?: Garden
 }
 
 export const INITIAL: Design = { shape: 'rectangle', len: 8, wid: 4, extras: ['steps', 'deck'] }
+
+export const depthOf = (d: Design): Depth => d.depth ?? USE_START[d.use ?? 'home'].depth
+export const useOf = (d: Design): Use => d.use ?? 'home'
 
 const isShape = (v: string): v is ShapeId => v in SHAPES
 const isSize = (v: string): v is SizeId => v in SIZES
@@ -94,7 +148,14 @@ export function canStep(d: Design, dim: 'len' | 'wid', delta: number): boolean {
 /* ---------- Share link: ?shape=l-shape&size=family&x=steps,deck (or l=9.5&w=4 for a custom size),
    plus m=finish,waterline,coping,deck,light for the material studio ---------- */
 
-export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w', 'm'] as const
+export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w', 'm', 'd', 'u', 'g'] as const
+
+/** d=slope-1-1.8 */
+export const depthParam = (d: Depth): string => `${d.mode}-${d.shallow}-${d.deep}`
+export function parseDepth(v: string | null): Depth | undefined {
+  const m = /^(same|slope|deep)-(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(v ?? '')
+  return m ? fitDepth({ mode: m[1] as DepthMode, shallow: Number(m[2]), deep: Number(m[3]) }) : undefined
+}
 
 /** Unknown or missing values fall back to the defaults; `shared` says the link carried a design. */
 export function parseDesign(search: string): { design: Design; shared: boolean } {
@@ -109,14 +170,29 @@ export function parseDesign(search: string): { design: Design; shared: boolean }
   const extras = q.has('x') ? ordered((q.get('x') ?? '').split(',').filter(isExtra)) : INITIAL.extras
   // The picks' keys are checked against the catalogue by the designer, which has it.
   const materials = parsePick(q.get('m'))
-  return { design: { shape, len: dims.len, wid: dims.wid, extras, ...(materials ? { materials } : {}) }, shared }
+  const depth = parseDepth(q.get('d'))
+  const use: Use | undefined = q.get('u') === 'hotel' ? 'hotel' : undefined
+  const garden = parseGarden(q.get('g'))
+  return {
+    design: {
+      shape, len: dims.len, wid: dims.wid, extras,
+      ...(materials ? { materials } : {}), ...(depth ? { depth } : {}), ...(use ? { use } : {}), ...(garden ? { garden } : {}),
+    },
+    shared,
+  }
 }
 
 /** Plain ids and numbers only, so nothing needs escaping and the commas stay readable. */
 export function designQuery(d: Design): string {
   const preset = presetOf(d)
   const size = preset ? `size=${preset}` : `l=${d.len}&w=${d.wid}`
-  return `shape=${d.shape}&${size}&x=${d.extras.join(',')}${d.materials ? `&m=${pickParam(d.materials)}` : ''}`
+  return [
+    `shape=${d.shape}&${size}&x=${d.extras.join(',')}`,
+    d.materials ? `&m=${pickParam(d.materials)}` : '',
+    d.depth ? `&d=${depthParam(d.depth)}` : '',
+    d.use === 'hotel' ? '&u=hotel' : '',
+    d.garden ? `&g=${gardenParam(d.garden)}` : '',
+  ].join('')
 }
 
 /** The current URL with the design swapped in, keeping any other params (UTM tags) and the hash. */
@@ -215,5 +291,6 @@ export function labelPositions(plan: Plan): { length: { left: number; top: numbe
 
 export function describePlan(d: Design, view: 'plan' | '3d' = 'plan'): string {
   const extras = d.extras.map((e) => EXTRAS[e])
-  return `${view === '3d' ? '3D view' : 'Plan view'}: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
+  const depth = view === '3d' && d.depth ? `, ${depthText(d.depth)} deep` : ''
+  return `${view === '3d' ? '3D view' : 'Plan view'}: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${depth}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
 }

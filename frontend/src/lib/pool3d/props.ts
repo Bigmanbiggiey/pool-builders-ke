@@ -1,6 +1,7 @@
 /** Size-check props in metres: the 1.7 m person, loungers, "Stand here" spots, the side cut and
  *  where the metre labels go. Pure functions, no Three.js (scene.ts builds the meshes). */
 
+import { ITEM_SIZE, type Garden } from '../garden'
 import type { Pool3DModel, Pt } from './geometry'
 
 export const PERSON_HEIGHT = 1.7
@@ -33,14 +34,14 @@ export function loungers(m: Pool3DModel): Lounger[] {
 
 /** A camera spot: eye position and the point it looks at, both in pool metres (z up). */
 export interface Spot {
-  id: 'steps' | 'lounger' | 'far'
+  id: 'steps' | 'lounger' | 'far' | 'house'
   label: string
   eye: [number, number, number]
   look: [number, number, number]
 }
 
 /** "Stand here" spots: the phone version of walking round the pool. */
-export function spots(m: Pool3DModel): Spot[] {
+export function spots(m: Pool3DModel, garden?: Garden): Spot[] {
   const centre: [number, number, number] = [m.len / 2, m.wid / 2, -0.5]
   const out: Spot[] = []
   const stepSpan = m.steps.length ? (m.steps[0].y0 + m.steps[0].y1) / 2 : m.wid / 2
@@ -58,6 +59,14 @@ export function spots(m: Pool3DModel): Spot[] {
       eye: [first.x0 + 0.5, (first.y0 + first.y1) / 2, SEATED_EYE],
       look: centre,
     })
+  }
+  // With a garden sketch: from the house's door, looking at the pool.
+  const house = garden?.items.find((i) => i.kind === 'house')
+  if (garden && house) {
+    const hx = house.x - garden.px, hy = house.y - garden.py
+    const dx = m.len / 2 - hx, dy = m.wid / 2 - hy, d = Math.hypot(dx, dy) || 1
+    const step = Math.min(d - 0.5, ITEM_SIZE.house.l / 2 + 0.8)
+    out.push({ id: 'house', label: 'From the house', eye: [hx + (dx / d) * step, hy + (dy / d) * step, EYE_HEIGHT], look: centre })
   }
   out.push({
     id: 'far',

@@ -3,13 +3,17 @@ import { whatsappHref } from '../kit'
 import {
   canStep, computePlan, describePlan, designQuery, dimsText, EXTRAS, labelPositions, parseDesign, presetOf,
   shareTitle, SHAPES, sizeLabel, SIZES, stepDims, urlWithDesign, VIEW_H, VIEW_W,
-  type Design, type ExtraId, type ShapeId, type SizeId,
+  DEPTH_LIMITS, DEPTH_MODES, depthOf, depthText, fitDepth, USE_START, USES, useOf,
+  type Depth, type DepthMode, type Design, type ExtraId, type ShapeId, type SizeId, type Use,
 } from '../lib/designer'
+import { fitGarden, gardenSummary, startGarden } from '../lib/garden'
+import { litresText, poolMetrics } from '../lib/metrics'
 import { logLead } from '../lib/leads'
 import { lookOf, materialLines, pickOf, resolve, validPick, type Catalogue, type Layer, type Look, type MaterialPick } from '../lib/materials'
 import { supports3D } from '../lib/pool3d/support'
-import { MaterialStudio } from './MaterialStudio'
+import type { MaterialStudioProps } from './MaterialStudio'
 import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
+import type { GardenPlotProps } from './GardenPlot'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -33,7 +37,8 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     const parsed = parseDesign(window.location.search)
     const { materials: picked, ...rest } = parsed.design
     const ok = validPick(picked, catalogue)
-    return { ...parsed, design: ok ? { ...rest, materials: ok } : rest }
+    const fixed = rest.garden ? { ...rest, garden: fitGarden(rest.garden, rest.len, rest.wid) } : rest
+    return { ...parsed, design: ok ? { ...fixed, materials: ok } : fixed }
   })
   const [design, setDesign] = useState<Design>(initial)
   const [previousPick, setPreviousPick] = useState<MaterialPick | undefined>(undefined)
@@ -56,9 +61,14 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const extraLabels = design.extras.map((e) => EXTRAS[e])
   const resolved = resolve(design.materials, catalogue)
   const look = lookOf(design.materials, catalogue)
+  const depth = depthOf(design)
+  const use = useOf(design)
+  const metrics = useMemo(() => poolMetrics(design), [design.shape, design.len, design.wid, depth.mode, depth.shallow, depth.deep])
   const message = designerMessage({
     shape: SHAPES[design.shape], size, dims, extras: extraLabels, location,
+    use, depth: depthText(depth), water: litresText(metrics.litres),
     materials: materialLines(resolved, look?.name, design.extras.includes('lights')),
+    garden: design.garden ? gardenSummary(design.garden) : undefined,
   })
 
   // Keep the address bar in step once the visitor changes something (a plain visit stays a plain URL).
@@ -98,6 +108,46 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     setPreviousPick(design.materials)
     update((d) => ({ ...d, materials: back }))
     setFocus({ n: n(), kind: 'look', dusk: false })
+  }
+
+  // Home or hotel: a pool still at the other use's starting size and depth moves to this one's.
+  const setUse = (next: Use) =>
+    update((d) => {
+      const was = USE_START[useOf(d)], to = USE_START[next]
+      const dep = depthOf(d)
+      const untouched = d.len === was.len && d.wid === was.wid && dep.mode === was.depth.mode && dep.shallow === was.depth.shallow && dep.deep === was.depth.deep
+      const base = { ...d, use: next === 'hotel' ? next : undefined }
+      return untouched ? { ...base, len: to.len, wid: to.wid, depth: to.depth } : base
+    })
+  const setDepthMode = (mode: DepthMode) => update((d) => ({ ...d, depth: { ...DEPTH_MODES[mode].start } }))
+  const stepDepth = (end: 'shallow' | 'deep', delta: number) => {
+    const cur = depthOf(design)
+    const next: Depth =
+      cur.mode === 'same' ? fitDepth({ ...cur, shallow: cur.shallow + delta, deep: cur.shallow + delta }) : fitDepth({ ...cur, [end]: cur[end] + delta })
+    // Raising the shallow end past the deep end takes the deep end with it.
+    const pushed = end === 'shallow' && next.deep < next.shallow ? { ...next, deep: next.shallow } : next
+    update((d) => ({ ...d, depth: pushed }))
+    setReadout(depthText(pushed))
+  }
+  const canDepth = (end: 'shallow' | 'deep', delta: number) => {
+    const cur = depthOf(design)
+    const v = cur[end] + delta
+    if (v < DEPTH_LIMITS.min - 1e-9 || v > DEPTH_LIMITS.max + 1e-9) return false
+    return !(end === 'deep' && v < cur.shallow - 1e-9)
+  }
+
+  // Material studio: its own chunk (swatches and all), fetched right after the designer mounts.
+  // It sits below the size controls, so it is in place before anyone scrolls to it.
+  const [Studio, setStudio] = useState<ComponentType<MaterialStudioProps> | null>(null)
+  useEffect(() => {
+    if (catalogue) void import('./MaterialStudio').then((m) => setStudio(() => m.MaterialStudio))
+  }, [])
+
+  // Garden sketch: its editor is its own chunk, loaded when the visitor opens it.
+  const [GardenEditor, setGardenEditor] = useState<ComponentType<GardenPlotProps> | null>(null)
+  const openGarden = () => {
+    if (!design.garden) update((d) => ({ ...d, garden: startGarden(d.len, d.wid) }))
+    if (!GardenEditor) void import('./GardenPlot').then((m) => setGardenEditor(() => m.GardenPlot))
   }
 
   const step = (dim: 'len' | 'wid', delta: number) => {
@@ -252,6 +302,9 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
             {size} · about {dims}
           </span>
           <span className="rounded-full bg-white/10 px-3 py-1.5">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
+          <span className="rounded-full bg-white/10 px-3 py-1.5" data-volume>
+            {depthText(depth)} · about {litresText(metrics.litres)}
+          </span>
           {showing3d && <span className="rounded-full bg-aqua/15 px-3 py-1.5 text-aqua">Figure is 1.7 m tall</span>}
         </figcaption>
         {showing3d && <p className="m-0 mt-2.5 font-mono text-[11px] text-aqua/80">ILLUSTRATION · YOUR POOL IS DESIGNED WITH YOU</p>}
@@ -259,6 +312,16 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
 
       {/* Controls */}
       <div className="min-w-0 flex-[1_1_420px]">
+        <fieldset className="m-0 mb-6 border-0 p-0">
+          <legend className="mb-2.5 font-bold">Who is it for?</legend>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(Object.keys(USES) as Use[]).map((id) => (
+              <Choice key={id} type="radio" name={`${uid}-use`} checked={use === id} onChange={() => setUse(id)}>
+                {USES[id]}
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
         <fieldset className="m-0 mb-6 border-0 p-0">
           <legend className="mb-2.5 font-bold">Shape</legend>
           <div className="grid grid-cols-2 gap-2.5">
@@ -304,6 +367,42 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
           </p>
         </fieldset>
         <fieldset className="m-0 mb-6 border-0 p-0">
+          <legend className="mb-1 font-bold">Depth</legend>
+          <p className="mt-0 mb-2.5 text-sm text-slate">One depth all over, or a shallow end that slopes down to a deep end.</p>
+          <div className="grid grid-cols-3 gap-2.5">
+            {(Object.keys(DEPTH_MODES) as DepthMode[]).map((id) => (
+              <Choice key={id} type="radio" name={`${uid}-depth`} checked={depth.mode === id} onChange={() => setDepthMode(id)}>
+                {DEPTH_MODES[id].label}
+              </Choice>
+            ))}
+          </div>
+          <DepthCut depth={depth} len={design.len} />
+          <div className={`grid gap-2.5 ${depth.mode === 'same' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            <Stepper
+              name={depth.mode === 'same' ? 'Depth' : 'Shallow end'}
+              value={depth.shallow}
+              step={DEPTH_LIMITS.step}
+              less="Shallower"
+              more="Deeper"
+              canLess={canDepth('shallow', -DEPTH_LIMITS.step)}
+              canMore={canDepth('shallow', DEPTH_LIMITS.step)}
+              onStep={(delta) => stepDepth('shallow', delta)}
+            />
+            {depth.mode !== 'same' && (
+              <Stepper
+                name="Deep end"
+                value={depth.deep}
+                step={DEPTH_LIMITS.step}
+                less="Deep end shallower"
+                more="Deep end deeper"
+                canLess={canDepth('deep', -DEPTH_LIMITS.step)}
+                canMore={canDepth('deep', DEPTH_LIMITS.step)}
+                onStep={(delta) => stepDepth('deep', delta)}
+              />
+            )}
+          </div>
+        </fieldset>
+        <fieldset className="m-0 mb-6 border-0 p-0">
           <legend className="mb-2.5 font-bold">Extras</legend>
           <div className="flex flex-wrap gap-2.5">
             {Object.entries(EXTRAS).map(([id, label]) => (
@@ -313,8 +412,22 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
             ))}
           </div>
         </fieldset>
-        {catalogue && (
-          <MaterialStudio
+        <section aria-label="Garden sketch" className="mb-6">
+          {design.garden && GardenEditor ? (
+            <GardenEditor
+              garden={design.garden}
+              pool={{ shape: design.shape, len: design.len, wid: design.wid }}
+              onChange={(g) => update((d) => ({ ...d, garden: fitGarden(g, d.len, d.wid) }))}
+              onRemove={() => update(({ garden: _g, ...d }) => d)}
+            />
+          ) : (
+            <button type="button" onClick={openGarden} className="btn min-h-12 w-full border-2 border-dashed border-[#9FB4C4] bg-white text-[15px] font-semibold text-ink">
+              {design.garden ? 'Edit your garden sketch' : '+ Sketch your garden (optional)'}
+            </button>
+          )}
+        </section>
+        {catalogue && Studio && (
+          <Studio
             catalogue={catalogue}
             value={design.materials}
             onLook={onLook}
@@ -403,6 +516,7 @@ function Choice({
 function Stepper({
   name,
   value,
+  step = 0.5,
   less,
   more,
   canLess,
@@ -411,6 +525,7 @@ function Stepper({
 }: {
   name: string
   value: number
+  step?: number
   less: string
   more: string
   canLess: boolean
@@ -431,14 +546,34 @@ function Stepper({
   )
   return (
     <div className="flex items-center justify-between gap-1 rounded-2xl border-2 border-[#C5D6DD] p-1">
-      {btn(less, '−', canLess, -0.5)}
+      {btn(less, '−', canLess, -step)}
       <span className="text-center leading-tight">
         <span className="block text-xs text-slate">{name}</span>
         <span className="font-mono text-[15px] font-semibold" data-stepper={name.toLowerCase()}>
-          {value} m
+          {step < 0.5 ? value.toFixed(1) : value} m
         </span>
       </span>
-      {btn(more, '+', canMore, 0.5)}
+      {btn(more, '+', canMore, step)}
+    </div>
+  )
+}
+
+/** A small side cut of the depth profile: drawn to scale along the length, depth stretched to read. */
+function DepthCut({ depth, len }: { depth: Depth; len: number }) {
+  const x0 = 14, x1 = 306, ky = (z: number) => 14 + z * 22
+  const knee = depth.mode === 'deep' && depth.shallow !== depth.deep
+  const pts: [number, number][] = knee
+    ? [[x0, ky(depth.shallow)], [x0 + (x1 - x0) * 0.5, ky(depth.shallow)], [x0 + (x1 - x0) * 0.8, ky(depth.deep)], [x1, ky(depth.deep)]]
+    : [[x0, ky(depth.shallow)], [x1, ky(depth.mode === 'same' ? depth.shallow : depth.deep)]]
+  const floor = pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L')
+  return (
+    <div className="relative my-2.5 rounded-2xl border border-rule bg-white">
+      {/* HTML label, like the plan's: SVG text would shrink with the drawing on phones. */}
+      <span aria-hidden="true" className="absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[11px] text-slate">SIDE CUT · {len} m</span>
+      <svg viewBox="0 0 320 84" aria-hidden="true" className="block h-auto w-full">
+        <path d={`M${x0} 14 L${floor} L${x1} 14 Z`} fill="#BDEFF8" />
+        <path d={`M${x0} 6 L${x0} 14 L${floor} L${x1} 14 L${x1} 6`} fill="none" stroke="#0B1D2C" strokeWidth={2} strokeLinejoin="round" />
+      </svg>
     </div>
   )
 }
