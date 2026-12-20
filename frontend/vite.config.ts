@@ -20,6 +20,9 @@ export default defineConfig({
     outDir: resolve(import.meta.dirname, '../backend/static/dist'),
     emptyOutDir: true,
     manifest: 'manifest.json',
+    // The 3D view is one big lazy chunk (Three.js, ~560 KB raw, ~140 KB gzip), loaded only after the
+    // 3D tap. Its real budget is gzip, checked by `npm run size` (scripts/check-size.mjs).
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       input: { main: resolve(import.meta.dirname, 'src/main.ts') },
     },

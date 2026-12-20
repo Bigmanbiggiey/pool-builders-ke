@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { whatsappHref } from '../kit'
 import {
   canStep, computePlan, describePlan, designQuery, dimsText, EXTRAS, labelPositions, parseDesign, presetOf,
@@ -6,6 +6,8 @@ import {
   type Design, type ExtraId, type ShapeId, type SizeId,
 } from '../lib/designer'
 import { logLead } from '../lib/leads'
+import { supports3D } from '../lib/pool3d/support'
+import type { Pool3DProps } from './pool3d/Pool3D'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -17,6 +19,10 @@ const DIM = '#66D4E8'
 /** Plan boxes use w/h; SVG rects need width/height. */
 const box = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x, y: b.y, width: b.w, height: b.h })
 
+type View = 'plan' | '3d'
+/** idle: never opened · loading: fetching the 3D code · ready: drawn · failed: back to the plan for good */
+type Status3D = 'idle' | 'loading' | 'ready' | 'failed'
+
 export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
   // A shared link (?shape=…&size=…&x=…) opens the same design.
   const [{ design: initial, shared }] = useState(() => parseDesign(window.location.search))
@@ -27,6 +33,11 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
   const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const touched = useRef(false)
   const uid = useId()
+  // 3D: only offered where it can run (WebGL, not a "lite" phone). The code loads on the first tap.
+  const [can3d] = useState(() => supports3D())
+  const [view, setView] = useState<View>('plan')
+  const [status3d, setStatus3d] = useState<Status3D>('idle')
+  const [Viewer, setViewer] = useState<ComponentType<Pool3DProps> | null>(null)
   const plan = useMemo(() => computePlan(design), [design])
   const preset = presetOf(design)
   const size = sizeLabel(design)
@@ -58,6 +69,20 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
     update(() => next)
     setReadout(`Length ${next.len} m, width ${next.wid} m`)
   }
+
+  const show3d = () => {
+    setView('3d')
+    if (Viewer || status3d === 'loading') return
+    setStatus3d('loading')
+    import('./pool3d/Pool3D')
+      .then((m) => setViewer(() => m.Pool3D))
+      .catch(() => fail3d())
+  }
+  const fail3d = () => {
+    setStatus3d('failed')
+    setView('plan')
+  }
+  const showing3d = view === '3d' && !!Viewer && status3d !== 'failed'
 
   const onSend = () =>
     logLead({
@@ -102,13 +127,40 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
     <div className="flex flex-wrap items-start gap-10">
       {/* Plan */}
       <figure className="blueprint-grid-fine m-0 min-w-0 flex-[1_1_600px] rounded-[28px] bg-navy p-6">
-        <div className="mb-3 flex justify-between gap-3 font-mono text-xs text-aqua">
-          <span>PLAN · NOT TO SCALE</span>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-aqua">
+          {can3d && status3d !== 'failed' ? (
+            <div role="group" aria-label="View" className="flex gap-1 rounded-full bg-white/10 p-1 font-sans text-sm font-semibold">
+              {(['plan', '3d'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={v === '3d' ? show3d : () => setView('plan')}
+                  className={`min-h-9 rounded-full px-4 ${view === v ? 'bg-aqua text-navy' : 'text-mist'}`}
+                >
+                  {v === '3d' ? '3D' : 'Plan'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span>PLAN · NOT TO SCALE</span>
+          )}
+          {can3d && status3d !== 'failed' && view === 'plan' && <span>NOT TO SCALE</span>}
+          {/* aria-live, not role="status": the share note below is the designer's status. */}
+          <span aria-live="polite" className="text-right" data-3d-note>
+            {view === '3d' && status3d === 'loading' && !Viewer ? 'Loading 3D…' : ''}
+            {status3d === 'failed' ? '3D isn’t available on this phone' : ''}
+          </span>
           <span aria-hidden="true" className="hidden text-right sm:inline">
             SPBK / {SHAPES[design.shape].toUpperCase()} / {size.toUpperCase()}
           </span>
         </div>
-        <div className="relative">
+        {showing3d && Viewer && (
+          <div role="img" aria-label={describePlan(design, '3d')}>
+            <Viewer design={design} onFail={fail3d} onReady={() => setStatus3d('ready')} />
+          </div>
+        )}
+        <div className="relative" hidden={showing3d}>
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
           {plan.deck && <rect {...box(plan.deck)} rx={5} fill="#EFDDC3" opacity={0.92} />}
           <path d={plan.poolPath} fill="#29B6D8" stroke="#E3F6FA" strokeWidth={0.6} />

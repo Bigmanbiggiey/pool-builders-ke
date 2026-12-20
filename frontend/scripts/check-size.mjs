@@ -1,0 +1,46 @@
+// Size budgets for the 3D pool view (PLAN-3D.md). Run after `npm run build`; CI fails over a limit.
+// Sizes are gzip (level 9). The 3D view counts its chunk plus every chunk it pulls in that the page
+// hasn't already loaded by the time of the tap (main and the designer). The designer counts its own chunk.
+import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../../backend/static/dist')
+const manifest = JSON.parse(readFileSync(resolve(dist, 'manifest.json'), 'utf8'))
+
+const KB = 1024
+const BUDGETS = [
+  // G1 measured 136 KB. The sky, water shaders and final pass (G3) are expected to take it to
+  // 200–250 KB. It loads only after the 3D tap, so page speed and Lighthouse don't change.
+  { entry: 'src/islands/pool3d/Pool3D.tsx', label: '3D view (Three.js)', max: 250 * KB, after: ['src/main.ts', 'src/islands/PoolDesigner.tsx'] },
+  // Was 4.6 KB before the 3D work; may grow by 5 KB at most (the switch, support check, editor hooks).
+  { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 9.6 * KB, after: null },
+]
+
+/** Chunks reachable through static imports. */
+function reach(key, seen = new Set()) {
+  if (seen.has(key) || !manifest[key]) return seen
+  seen.add(key)
+  for (const dep of manifest[key].imports ?? []) reach(dep, seen)
+  return seen
+}
+
+const gz = (key) => gzipSync(readFileSync(resolve(dist, manifest[key].file)), { level: 9 }).length
+let failed = false
+
+for (const b of BUDGETS) {
+  if (!manifest[b.entry]) {
+    console.error(`✗ ${b.label}: ${b.entry} is not in the build manifest`)
+    failed = true
+    continue
+  }
+  const loaded = new Set((b.after ?? []).flatMap((k) => [...reach(k)]))
+  const own = b.after ? [...reach(b.entry)].filter((k) => k === b.entry || !loaded.has(k)) : [b.entry]
+  const size = own.reduce((sum, k) => sum + gz(k), 0)
+  const ok = size <= b.max
+  failed ||= !ok
+  console.log(`${ok ? '✓' : '✗'} ${b.label}: ${(size / KB).toFixed(1)} KB gzip (limit ${(b.max / KB).toFixed(1)} KB)`)
+}
+
+process.exit(failed ? 1 : 0)

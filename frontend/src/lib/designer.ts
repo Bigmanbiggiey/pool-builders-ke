@@ -206,7 +206,7 @@ export function labelPositions(plan: Plan): { length: { left: number; top: numbe
   }
 }
 
-export function describePlan(d: Design): string {
+export function describePlan(d: Design, view: 'plan' | '3d' = 'plan'): string {
   const extras = d.extras.map((e) => EXTRAS[e])
-  return `Plan view: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
+  return `${view === '3d' ? '3D view' : 'Plan view'}: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
 }

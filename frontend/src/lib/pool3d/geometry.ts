@@ -1,0 +1,126 @@
+/** The pool in metres, for the 3D view. Pure functions, no Three.js.
+ *
+ *  Same shape rules as `poolOutline` in `lib/designer.ts` (L-arm 42 % of the length, the same
+ *  freeform curve, steps at the shallow end, jacuzzi beside the near corner, lamps on the walls),
+ *  but at true scale: the 2D plan squashes sizes to fit its box, the 3D view must not.
+ *
+ *  Coordinates: x runs along the length (0 → len), y across the width (0 → wid), like the plan
+ *  (y grows towards the viewer). Depths are negative z, in metres below the deck. */
+
+import type { Design } from '../designer'
+
+export type Pt = readonly [number, number]
+
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+
+export interface Step { x0: number; x1: number; y0: number; y1: number; top: number }
+
+export interface Pool3DModel {
+  len: number
+  wid: number
+  outline: Pt[]
+  /** Illustration depth until the depth options arrive (phase H). */
+  depth: number
+  infinity: boolean
+  steps: Step[]
+  jacuzzi: { cx: number; cy: number; r: number; height: number } | null
+  lamps: Pt[]
+  deck: Box | null
+  /** Everything that is drawn: pool, deck, jacuzzi. The camera frames this. */
+  bounds: Box
+}
+
+export const DEPTH = 1.4
+export const DECK_MARGIN = 1.5
+export const L_ARM = 0.42
+const STEP_RISE = 0.35
+const JACUZZI = { cx: -1.6, cy: 1.1, r: 1, height: 0.45 }
+
+/** The freeform curve of the plan, as four cubic Bézier segments in a 1 × 1 box. */
+const FREEFORM: [Pt, Pt, Pt, Pt][] = [
+  [[0.5, 0], [0.85, -0.04], [1.02, 0.25], [1, 0.52]],
+  [[1, 0.52], [0.98, 0.86], [0.7, 1.02], [0.46, 1]],
+  [[0.46, 1], [0.18, 0.98], [-0.02, 0.8], [0, 0.5]],
+  [[0, 0.5], [0.02, 0.18], [0.2, 0.02], [0.5, 0]],
+]
+
+const bezier = (s: [Pt, Pt, Pt, Pt], t: number): Pt => {
+  const m = 1 - t
+  const a = m * m * m, b = 3 * m * m * t, c = 3 * m * t * t, d = t * t * t
+  return [a * s[0][0] + b * s[1][0] + c * s[2][0] + d * s[3][0], a * s[0][1] + b * s[1][1] + c * s[2][1] + d * s[3][1]]
+}
+
+/** Pool outline, counter-clockwise when y points down (as listed in the plan). */
+export function outline(shape: Design['shape'], len: number, wid: number, samples = 16): Pt[] {
+  if (shape === 'l-shape') {
+    const arm = L_ARM * len
+    return [[0, 0], [len, 0], [len, wid / 2], [arm, wid / 2], [arm, wid], [0, wid]]
+  }
+  if (shape === 'freeform') {
+    const pts: Pt[] = []
+    for (const seg of FREEFORM) for (let i = 0; i < samples; i++) {
+      const [u, v] = bezier(seg, i / samples)
+      pts.push([u * len, v * wid])
+    }
+    return pts
+  }
+  return [[0, 0], [len, 0], [len, wid], [0, wid]]
+}
+
+/** Three steps down from the shallow end (x = 0), near the y = wid side, like the plan. Freeform has none. */
+export function steps(shape: Design['shape'], len: number, wid: number): Step[] {
+  if (shape === 'freeform') return []
+  const arm = shape === 'l-shape' ? L_ARM * len : len
+  const tread = Math.min(0.45, (arm * 0.8) / 3)
+  const span = Math.min(1.8, shape === 'l-shape' ? wid * 0.45 : wid * 0.6)
+  return [1, 2, 3].map((k) => ({ x0: 0, x1: tread * k, y0: wid - span, y1: wid, top: -Math.round(STEP_RISE * k * 100) / 100 }))
+}
+
+/** Underwater lamps on the walls. */
+export function lamps(shape: Design['shape'], len: number, wid: number): Pt[] {
+  if (shape === 'freeform') return [[0.5 * len, 0.01 * wid], [0.82 * len, 0.1 * wid], [0.01 * wid, 0.5 * wid]]
+  const endY = shape === 'l-shape' ? wid / 4 : wid / 2
+  return [[0.25 * len, 0], [0.6 * len, 0], [len, endY]]
+}
+
+export function poolModel(d: Design): Pool3DModel {
+  const extras = new Set(d.extras)
+  const { len, wid, shape } = d
+  const infinity = shape === 'infinity'
+  const jacuzzi = extras.has('jacuzzi') ? { ...JACUZZI } : null
+  const hasDeck = extras.has('deck')
+  // The deck surrounds the pool and the jacuzzi; an infinity edge has open water at the far end.
+  const deck: Box | null = hasDeck
+    ? {
+        x0: jacuzzi ? Math.min(-DECK_MARGIN, jacuzzi.cx - jacuzzi.r - 0.5) : -DECK_MARGIN,
+        y0: -DECK_MARGIN,
+        x1: infinity ? len : len + DECK_MARGIN,
+        y1: wid + DECK_MARGIN,
+      }
+    : null
+  const pool: Box = { x0: 0, y0: 0, x1: len, y1: wid }
+  const bounds = deck ?? {
+    x0: jacuzzi ? jacuzzi.cx - jacuzzi.r : pool.x0,
+    y0: pool.y0,
+    x1: pool.x1,
+    y1: pool.y1,
+  }
+  return {
+    len,
+    wid,
+    outline: outline(shape, len, wid),
+    depth: DEPTH,
+    infinity,
+    steps: extras.has('steps') ? steps(shape, len, wid) : [],
+    jacuzzi,
+    lamps: extras.has('lights') ? lamps(shape, len, wid) : [],
+    deck,
+    bounds,
+  }
+}
+
+/** Bounding box of a list of points. */
+export function boxOf(pts: readonly Pt[]): Box {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+}
