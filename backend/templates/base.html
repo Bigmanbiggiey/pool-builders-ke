@@ -11,7 +11,7 @@
 <meta property="og:site_name" content="{{ site.business_name }}">
 <meta property="og:title" content="{% block og_title %}{{ site.business_name }}: {{ site.tagline }}{% endblock %}">
 <meta property="og:description" content="{% block og_description %}Custom swimming pools in all 47 counties of Kenya. Design, build, finish.{% endblock %}">
-<meta property="og:url" content="{{ SITE_URL }}{{ request.path }}">
+<meta property="og:url" content="{% block og_url %}{{ SITE_URL }}{{ request.path }}{% endblock %}">
 {% block og_image %}<meta property="og:image" content="{{ SITE_URL }}{% static 'og/default.png' %}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -40,5 +40,7 @@
 {% block mobile_cta %}
 {% include "partials/mobile_cta.html" with hide_ids="e-design,e-cta" %}
 {% endblock %}
+{# "Opening WhatsApp…" toasts (lib/leads.ts). Present from page load so screen readers know the live region. #}
+<div id="toasts" role="region" aria-label="Notifications" data-phone="{{ site.phone_display }}" data-tel="{{ site.whatsapp_number }}"><p class="sr-only" aria-live="polite"></p></div>
 </body>
 </html>

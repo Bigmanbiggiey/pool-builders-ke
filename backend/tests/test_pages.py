@@ -28,6 +28,7 @@ def test_pages_render_without_placeholders(client, url):
     text = visible_text(r.content.decode())
     assert not re.search(r"\[[^\]]*\]", text), "bracketed placeholder leaked onto the page"
     assert "DRAFT" not in text
+    assert "{#" not in text and "{%" not in text, "template comment or tag leaked (multi-line {# #})"
     assert "None" not in text.split()
 
 
@@ -178,3 +179,12 @@ def test_fonts_are_self_hosted(client):
     assert re.search(r'<link rel="preload" href="[^"]*bricolage-grotesque[^"]*\.woff2" as="font" type="font/woff2" crossorigin>', home)
     # Islands reserve their space only when JavaScript runs.
     assert 'classList.add("js")' in home and "island-reserve" in home
+
+
+def test_deferred_sections_hold_one_section_number(client):
+    """A .cv-auto section's style containment scopes counters: it counts once, on itself (site.css)."""
+    content = client.get("/").content.decode()
+    sections = re.findall(r'<section[^>]*class="[^"]*\bcv-auto\b[^"]*".*?</section>', content, flags=re.S)
+    assert sections
+    for section in sections:
+        assert section.count("eyebrow-n") <= 1

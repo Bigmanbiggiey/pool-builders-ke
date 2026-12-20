@@ -1,13 +1,14 @@
-/** "Draw your pool": options and plan geometry. The plan is an SVG in a 160 × 100 box. */
-import type { QuoteGroup, QuoteSelection } from '../kit'
+/** "Draw your pool": options, the design state, its share link and the plan geometry.
+ *  The plan is an SVG in a 160 × 100 box. `core/designer.py` reads the same link on the server:
+ *  keep the two in step (option ids, limits, wording). */
 
 export const VIEW_W = 160
 export const VIEW_H = 100
 
 export const SIZES = {
-  plunge: { label: 'Plunge', len: 4, wid: 3, w: 34, h: 42 },
-  family: { label: 'Family', len: 8, wid: 4, w: 56, h: 46 },
-  large: { label: 'Large', len: 10, wid: 5, w: 66, h: 56 },
+  plunge: { label: 'Plunge', len: 4, wid: 3 },
+  family: { label: 'Family', len: 8, wid: 4 },
+  large: { label: 'Large', len: 10, wid: 5 },
 } as const
 export type SizeId = keyof typeof SIZES
 
@@ -19,27 +20,109 @@ export const SHAPES = {
 } as const
 export type ShapeId = keyof typeof SHAPES
 
+/** For share titles: "An L-shape pool, about 8 × 4 m". */
+const SHAPE_PHRASE: Record<ShapeId, string> = {
+  rectangle: 'A rectangle',
+  'l-shape': 'An L-shape',
+  freeform: 'A freeform',
+  infinity: 'An infinity-edge',
+}
+
 export const EXTRAS = { jacuzzi: 'Jacuzzi', steps: 'Steps', lights: 'Lights', deck: 'Deck' } as const
 export type ExtraId = keyof typeof EXTRAS
 
-/** The kit's InstantQuote selection model: one shape, one size, any extras. */
-export const GROUPS: QuoteGroup[] = [
-  { id: 'shape', label: 'Shape', pick: 'one', options: Object.entries(SHAPES).map(([id, label]) => ({ id, label })) },
-  {
-    id: 'size',
-    label: 'Size',
-    pick: 'one',
-    options: Object.entries(SIZES).map(([id, s]) => ({ id, label: s.label, note: `~${s.len} × ${s.wid} m` })),
-  },
-  { id: 'extras', label: 'Extras', pick: 'many', options: Object.entries(EXTRAS).map(([id, label]) => ({ id, label })) },
-]
+/** Metres. Width never exceeds length. */
+export const LIMITS = { len: { min: 2, max: 25 }, wid: { min: 2, max: 12 }, step: 0.5 } as const
 
-export const INITIAL: QuoteSelection = { shape: ['rectangle'], size: ['family'], extras: ['steps', 'deck'] }
+export interface Design {
+  shape: ShapeId
+  len: number
+  wid: number
+  /** always in option order */
+  extras: ExtraId[]
+}
+
+export const INITIAL: Design = { shape: 'rectangle', len: 8, wid: 4, extras: ['steps', 'deck'] }
+
+const isShape = (v: string): v is ShapeId => v in SHAPES
+const isSize = (v: string): v is SizeId => v in SIZES
+const isExtra = (v: string): v is ExtraId => v in EXTRAS
+const ordered = (picked: Iterable<string>): ExtraId[] => {
+  const set = new Set(picked)
+  return (Object.keys(EXTRAS) as ExtraId[]).filter((e) => set.has(e))
+}
+
+/** The preset these metres match, or null for a custom size. */
+export function presetOf(d: Pick<Design, 'len' | 'wid'>): SizeId | null {
+  return (Object.keys(SIZES) as SizeId[]).find((id) => SIZES[id].len === d.len && SIZES[id].wid === d.wid) ?? null
+}
+
+export const sizeLabel = (d: Design): string => {
+  const preset = presetOf(d)
+  return preset ? SIZES[preset].label : 'Custom'
+}
+
+export const metres = (n: number): string => `${n} m`
+export const dimsText = (d: Pick<Design, 'len' | 'wid'>): string => `${d.len} × ${d.wid} m`
+export const shareTitle = (d: Design): string => `${SHAPE_PHRASE[d.shape]} pool, about ${dimsText(d)}`
+
+const roundHalf = (n: number) => Math.round(n / LIMITS.step) * LIMITS.step
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+
+/** Keeps metres on the 0.5 m grid, inside the limits, width ≤ length. */
+export function fitDims(len: number, wid: number): { len: number; wid: number } {
+  const l = clamp(roundHalf(len), LIMITS.len.min, LIMITS.len.max)
+  const w = clamp(roundHalf(wid), LIMITS.wid.min, Math.min(LIMITS.wid.max, l))
+  return { len: l, wid: w }
+}
+
+/** The − / + steppers. Shortening below the width takes the width down with it. */
+export function stepDims(d: Design, dim: 'len' | 'wid', delta: number): Design {
+  if (dim === 'len') return { ...d, ...fitDims(d.len + delta, d.wid) }
+  return { ...d, ...fitDims(d.len, d.wid + delta) }
+}
+
+export function canStep(d: Design, dim: 'len' | 'wid', delta: number): boolean {
+  const next = stepDims(d, dim, delta)
+  return dim === 'len' ? next.len !== d.len : next.wid !== d.wid
+}
+
+/* ---------- Share link: ?shape=l-shape&size=family&x=steps,deck (or l=9.5&w=4 for a custom size) ---------- */
+
+export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w'] as const
+
+/** Unknown or missing values fall back to the defaults; `shared` says the link carried a design. */
+export function parseDesign(search: string): { design: Design; shared: boolean } {
+  const q = new URLSearchParams(search)
+  const shared = DESIGN_KEYS.some((k) => q.has(k))
+  const shapeParam = q.get('shape') ?? ''
+  const sizeParam = q.get('size') ?? ''
+  const shape = isShape(shapeParam) ? shapeParam : INITIAL.shape
+  let dims: { len: number; wid: number } = isSize(sizeParam) ? { ...SIZES[sizeParam] } : { len: INITIAL.len, wid: INITIAL.wid }
+  const l = Number(q.get('l')), w = Number(q.get('w'))
+  if (q.has('l') && q.has('w') && Number.isFinite(l) && Number.isFinite(w) && l > 0 && w > 0) dims = fitDims(l, w)
+  const extras = q.has('x') ? ordered((q.get('x') ?? '').split(',').filter(isExtra)) : INITIAL.extras
+  return { design: { shape, len: dims.len, wid: dims.wid, extras }, shared }
+}
+
+/** Plain ids and numbers only, so nothing needs escaping and the commas stay readable. */
+export function designQuery(d: Design): string {
+  const preset = presetOf(d)
+  const size = preset ? `size=${preset}` : `l=${d.len}&w=${d.wid}`
+  return `shape=${d.shape}&${size}&x=${d.extras.join(',')}`
+}
+
+/** The current URL with the design swapped in, keeping any other params (UTM tags) and the hash. */
+export function urlWithDesign(loc: Pick<Location, 'pathname' | 'search' | 'hash'>, d: Design): string {
+  const rest = new URLSearchParams(loc.search)
+  DESIGN_KEYS.forEach((k) => rest.delete(k))
+  const other = rest.toString()
+  return `${loc.pathname}?${other ? `${other}&` : ''}${designQuery(d)}${loc.hash}`
+}
+
+/* ---------- Plan geometry ---------- */
 
 export interface Plan {
-  shape: ShapeId
-  size: SizeId
-  extras: Set<ExtraId>
   /** pool box, in viewBox units */
   x: number; y: number; w: number; h: number
   poolPath: string
@@ -50,19 +133,20 @@ export interface Plan {
   lamps: { cx: number; cy: number }[]
   lengthLabel: string
   widthLabel: string
-  dims: string
 }
 
 const px = (pct: number) => (pct / 100) * VIEW_W
 const py = (pct: number) => (pct / 100) * VIEW_H
 
-export function readSelection(sel: QuoteSelection): { shape: ShapeId; size: SizeId; extras: ExtraId[] } {
-  const shape = (sel.shape?.[0] ?? 'rectangle') as ShapeId
-  const size = (sel.size?.[0] ?? 'family') as SizeId
-  // Always in the same order as the options, whatever order they were picked in.
-  const picked = new Set(sel.extras ?? [])
-  const extras = (Object.keys(EXTRAS) as ExtraId[]).filter((e) => picked.has(e))
-  return { shape, size, extras }
+/** Room for the pool inside the plan, leaving space for the deck, jacuzzi and the metre labels. */
+const MAX_W = 100, MAX_H = 56, MIN_W = 30, MIN_H = 22
+
+/** Viewbox units for a pool in metres. Up to 10 × 5 m one scale fits all, so a plunge pool looks
+ *  smaller than a large one; bigger pools shrink to fit. Very long or narrow pools are kept to a
+ *  drawable minimum (the plan says "not to scale"; the labels give the real metres). */
+export function poolBox(len: number, wid: number): { w: number; h: number } {
+  const scale = Math.min(MAX_W / Math.max(len, 10), MAX_H / Math.max(wid, 5))
+  return { w: clamp(len * scale, MIN_W, MAX_W), h: clamp(wid * scale, MIN_H, MAX_H) }
 }
 
 function poolOutline(shape: ShapeId, x: number, y: number, w: number, h: number): string {
@@ -84,22 +168,20 @@ function poolOutline(shape: ShapeId, x: number, y: number, w: number, h: number)
   return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`
 }
 
-export function computePlan(sel: QuoteSelection): Plan {
-  const { shape, size, extras: extraList } = readSelection(sel)
-  const extras = new Set(extraList)
-  const s = SIZES[size]
-  const leftPct = 18
-  const topPct = (88 - s.h) / 2 - 2
-  const x = px(leftPct), y = py(topPct), w = px(s.w), h = py(s.h)
+export function computePlan(d: Design): Plan {
+  const extras = new Set(d.extras)
+  const { w, h } = poolBox(d.len, d.wid)
+  const x = px(18)
+  const y = (88 - h) / 2 - 2
   const jr = px(13) / 2
-  const steps = extras.has('steps') && shape !== 'freeform'
+  const steps = extras.has('steps') && d.shape !== 'freeform'
     ? [16, 11, 6].map((up) => ({ x: x + px(3), y: y + h - py(up), w: px(8), h: py(4) }))
     : []
   return {
-    shape, size, extras, x, y, w, h,
-    poolPath: poolOutline(shape, x, y, w, h),
+    x, y, w, h,
+    poolPath: poolOutline(d.shape, x, y, w, h),
     deck: extras.has('deck') ? { x: x - px(6), y: y - py(8), w: w + px(12), h: h + py(16) } : null,
-    infinityEdge: shape === 'infinity' ? { x: x + w, y, w: px(2.5), h } : null,
+    infinityEdge: d.shape === 'infinity' ? { x: x + w, y, w: px(2.5), h } : null,
     jacuzzi: extras.has('jacuzzi') ? { cx: px(2) + jr, cy: y - py(6) + jr, r: jr } : null,
     steps,
     lamps: extras.has('lights')
@@ -109,9 +191,8 @@ export function computePlan(sel: QuoteSelection): Plan {
           { cx: x + w * 0.85, cy: y + h * 0.5 },
         ]
       : [],
-    lengthLabel: `${s.len} m`,
-    widthLabel: `${s.wid} m`,
-    dims: `${s.len} × ${s.wid} m`,
+    lengthLabel: metres(d.len),
+    widthLabel: metres(d.wid),
   }
 }
 
@@ -125,7 +206,7 @@ export function labelPositions(plan: Plan): { length: { left: number; top: numbe
   }
 }
 
-export function describePlan(plan: Plan): string {
-  const extras = [...plan.extras].map((e) => EXTRAS[e])
-  return `Plan view: ${SHAPES[plan.shape]} pool, about ${plan.dims}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
+export function describePlan(d: Design): string {
+  const extras = d.extras.map((e) => EXTRAS[e])
+  return `Plan view: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
 }

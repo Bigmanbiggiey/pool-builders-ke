@@ -49,6 +49,20 @@ async function mountIslands() {
   })
 }
 
+/** Phone menu (a popover): close it when a link is picked, e.g. /#e-design on the home page itself. */
+function bindMenu() {
+  const menu = document.getElementById('site-menu')
+  menu?.addEventListener('click', (event) => {
+    if (!(event.target as Element).closest('a')) return
+    try {
+      if (menu.matches(':popover-open')) menu.hidePopover()
+    } catch {
+      // no popover support: the links are always shown
+    }
+  })
+}
+
 bindLeadLinks()
 bindStudioHelpers()
+bindMenu()
 void mountIslands()

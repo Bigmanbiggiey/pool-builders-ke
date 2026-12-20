@@ -39,7 +39,7 @@
 {% include "partials/designer.html" %}
 {% include "partials/stages.html" %}
 
-<section id="e-prices" class="cv-auto scroll-mt-4 py-24 [--cv-h:1690px] md:[--cv-h:900px] wide:[--cv-h:580px]">
+<section id="e-prices" class="cv-auto scroll-mt-20 md:scroll-mt-4 py-24 [--cv-h:590px] md:[--cv-h:900px] wide:[--cv-h:580px]">
   <div class="mx-auto max-w-[1240px] px-5 md:px-10">
     <div class="mb-9 flex flex-wrap items-end justify-between gap-6">
       <div>
@@ -48,11 +48,11 @@
       </div>
       <p class="m-0 max-w-[400px] text-base leading-normal text-slate">{% if any_price %}Starting prices to help you plan. Not a quote: we price your site after a free consultation.{% else %}Every site is different. Ask about any of these and we price yours after a free consultation.{% endif %} <a href="{% url 'catalog:cost_guide' %}">What a pool costs in Kenya →</a></p>
     </div>
-    {% include "partials/price_cards.html" %}
+    {% include "partials/price_cards.html" with swipe=True %}
   </div>
 </section>
 
-<section id="e-work" class="cv-auto scroll-mt-4 pb-24 [--cv-h:1930px] md:[--cv-h:940px] wide:[--cv-h:460px]">
+<section id="e-work" class="cv-auto scroll-mt-20 md:scroll-mt-4 pb-24 [--cv-h:1930px] md:[--cv-h:940px] wide:[--cv-h:460px]">
   <div class="mx-auto max-w-[1240px] px-5 md:px-10">
     <div class="mb-8 flex flex-wrap items-end justify-between gap-6">
       <div>
@@ -67,7 +67,7 @@
 
 {% include "partials/trust.html" %}
 
-<section id="e-faq" class="cv-auto mx-auto flex max-w-[1240px] scroll-mt-4 flex-wrap [--cv-h:870px] md:[--cv-h:660px] wide:[--cv-h:380px] gap-14 px-5 py-24 md:px-10">
+<section id="e-faq" class="mx-auto flex max-w-[1240px] scroll-mt-20 md:scroll-mt-4 flex-wrap gap-14 px-5 py-24 md:px-10">
   <div class="min-w-0 flex-[1_1_380px]">
     <p class="eyebrow eyebrow-n">Where we build</p>
     <h2 class="mt-2.5 mb-3.5 text-4xl leading-[1.05] font-extrabold tracking-tight md:text-[44px]">We come to you.</h2>

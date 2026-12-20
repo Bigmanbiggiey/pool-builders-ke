@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from . import content
+from .designer import parse_design
 from .jsonld import business_jsonld, faq_jsonld
 from .models import SiteSettings
 
@@ -51,7 +52,12 @@ def design(request):
     return render(
         request,
         "core/design.html",
-        {"designer_props": designer_props(site), "jsonld": [business_jsonld(site, request)]},
+        {
+            "designer_props": designer_props(site),
+            "jsonld": [business_jsonld(site, request)],
+            # A shared link: its preview and the no-JS fallback name the same design.
+            "shared": parse_design(request.GET),
+        },
     )
 
 
