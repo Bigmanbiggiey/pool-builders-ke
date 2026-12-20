@@ -1,7 +1,7 @@
 {% load spbk %}
 <section id="e-design" class="scroll-mt-4 pb-24 pt-12">
   <div class="mx-auto max-w-[1240px] px-5 md:px-10">
-    <p class="eyebrow">{{ eyebrow|default:"01 — Design your pool" }}</p>
+    {% if eyebrow %}<p class="eyebrow">{{ eyebrow }}</p>{% else %}<p class="eyebrow eyebrow-n">Design your pool</p>{% endif %}
     <h2 class="mt-2.5 mb-2.5 text-4xl leading-[1.04] font-extrabold tracking-tight md:text-[52px]">Draw your pool in 30 seconds.</h2>
     <p class="mb-10 max-w-[640px] text-lg leading-normal text-slate md:text-[19px]">Pick a shape, a size and extras. The plan redraws as you go, then goes to our WhatsApp as your free-quote request.</p>
     {{ designer_props|json_script:"designer-props" }}

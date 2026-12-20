@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { toggleOption, whatsappHref, type QuoteSelection } from '../kit'
-import { computePlan, describePlan, EXTRAS, GROUPS, INITIAL, readSelection, SHAPES, SIZES, VIEW_H, VIEW_W } from '../lib/designer'
+import { computePlan, describePlan, EXTRAS, GROUPS, INITIAL, labelPositions, readSelection, SHAPES, SIZES, VIEW_H, VIEW_W } from '../lib/designer'
 import { logLead } from '../lib/leads'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
@@ -41,17 +41,19 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
 
   const { x, y, w, h } = plan
   const dimY = y + h + 9
+  const labels = labelPositions(plan)
 
   return (
     <div className="flex flex-wrap items-start gap-10">
       {/* Plan */}
       <figure className="blueprint-grid-fine m-0 min-w-0 flex-[1_1_600px] rounded-[28px] bg-navy p-6">
-        <div className="mb-3 flex justify-between font-mono text-xs text-aqua">
-          <span>PLAN VIEW · NOT TO SCALE</span>
-          <span aria-hidden="true">
+        <div className="mb-3 flex justify-between gap-3 font-mono text-xs text-aqua">
+          <span>PLAN · NOT TO SCALE</span>
+          <span aria-hidden="true" className="hidden text-right sm:inline">
             SPBK / {SHAPES[shape].toUpperCase()} / {SIZES[size].label.toUpperCase()}
           </span>
         </div>
+        <div className="relative">
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(plan)} className="block h-auto w-full">
           {plan.deck && <rect {...box(plan.deck)} rx={5} fill="#EFDDC3" opacity={0.92} />}
           <path d={plan.poolPath} fill="#29B6D8" stroke="#E3F6FA" strokeWidth={0.6} />
@@ -74,19 +76,31 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
             <line x1={x} y1={dimY - 1.6} x2={x} y2={dimY + 1.6} />
             <line x1={x + w} y1={dimY - 1.6} x2={x + w} y2={dimY + 1.6} />
           </g>
-          <text x={x + w / 2} y={dimY + 5.5} textAnchor="middle" fill={DIM} fontSize={3.6} fontFamily="IBM Plex Mono, monospace">
-            {plan.lengthLabel}
-          </text>
           {/* width */}
           <g stroke={DIM} strokeWidth={0.4}>
             <line x1={x + w + 13} y1={y} x2={x + w + 13} y2={y + h} />
             <line x1={x + w + 11.4} y1={y} x2={x + w + 14.6} y2={y} />
             <line x1={x + w + 11.4} y1={y + h} x2={x + w + 14.6} y2={y + h} />
           </g>
-          <text x={x + w + 16} y={y + h / 2 + 1.2} fill={DIM} fontSize={3.6} fontFamily="IBM Plex Mono, monospace">
-            {plan.widthLabel}
-          </text>
         </svg>
+        {/* Metre labels: HTML so they stay readable on phones (the SVG's aria-label already says the size). */}
+        <span
+          aria-hidden="true"
+          data-dim="length"
+          className="absolute -translate-x-1/2 -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
+          style={{ left: `${labels.length.left}%`, top: `${labels.length.top}%` }}
+        >
+          {plan.lengthLabel}
+        </span>
+        <span
+          aria-hidden="true"
+          data-dim="width"
+          className="absolute -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
+          style={{ left: `${labels.width.left}%`, top: `${labels.width.top}%` }}
+        >
+          {plan.widthLabel}
+        </span>
+        </div>
         <figcaption className="mt-3.5 flex flex-wrap gap-2.5 text-[13px] text-mist">
           <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[shape]}</span>
           <span className="rounded-full bg-white/10 px-3 py-1.5">about {plan.dims}</span>

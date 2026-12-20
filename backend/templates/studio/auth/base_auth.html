@@ -1,10 +1,12 @@
-{% load django_vite %}<!doctype html>
+{% load static django_vite %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0B1D2C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="{% static 'icons/icon.svg' %}" type="image/svg+xml">
 <title>{% block title %}Sign in{% endblock %} · SPBK Studio</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 {% vite_hmr_client %}{% vite_asset 'src/main.ts' %}

@@ -11,7 +11,15 @@
 <meta property="og:title" content="{% block og_title %}{{ site.business_name }}: {{ site.tagline }}{% endblock %}">
 <meta property="og:description" content="{% block og_description %}Custom swimming pools in all 47 counties of Kenya. Design, build, finish.{% endblock %}">
 <meta property="og:url" content="{{ SITE_URL }}{{ request.path }}">
+{% block og_image %}<meta property="og:image" content="{{ SITE_URL }}{% static 'og/default.png' %}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Swimming Pool Builders Kenya: your dream pool starts with one conversation. WhatsApp {{ site.phone_display }}.">{% endblock %}
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1D2C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="{% static 'icons/icon.svg' %}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">

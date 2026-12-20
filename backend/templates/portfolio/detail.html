@@ -1,6 +1,8 @@
 {% extends "base.html" %}{% load spbk %}
 {% block title %}{{ project.title }}, {{ project.county.name }} | {{ site.short_name }}{% endblock %}
 {% block description %}{{ project.pool_type.name }} in {{ project.county.name }}{% if project.size_label %}, {{ project.size_label }}{% endif %}{% if project.weeks_on_site %}, built in {{ project.weeks_on_site }} weeks{% endif %} by {{ site.business_name }}.{% endblock %}
+{% block og_image %}{% if project.cover %}<meta property="og:image" content="{{ project.cover.url|absolute_url }}">
+<meta property="og:image:alt" content="{{ project.cover_alt|default:project.title }}">{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
 {% include "partials/page_head.html" with heading=project.title crumb="Our pools" %}
 <div class="mx-auto max-w-[1240px] px-5 py-12 md:px-10">

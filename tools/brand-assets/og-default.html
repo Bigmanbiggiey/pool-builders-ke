@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Source of backend/static/og/default.png (1200×630 share image). Render: see README.md here.
+     Confirmed facts only: owner's own phrases, phone, coverage. Swap the mark for the real logo once supplied. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@500;700&family=IBM+Plex+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background: #0B1D2C;
+    background-image:
+      linear-gradient(rgb(102 212 232 / .09) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(102 212 232 / .09) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: #fff; font-family: Inter, sans-serif;
+    display: flex; align-items: center; gap: 40px; padding: 0 64px;
+  }
+  .copy { flex: 1 1 620px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-family: "Bricolage Grotesque"; font-weight: 800; font-size: 24px; line-height: 1.05; }
+  .brand img { width: 56px; height: 56px; }
+  h1 { font-family: "Bricolage Grotesque"; font-weight: 800; font-size: 68px; line-height: 1; letter-spacing: -.03em; margin: 34px 0 22px; }
+  h1 span { color: #66D4E8; }
+  .sub { font-size: 24px; color: #C9DAE6; }
+  .cta { display: inline-flex; margin-top: 30px; background: #FF6A4D; color: #1B1B1B; font-weight: 700; font-size: 26px; padding: 16px 26px; border-radius: 18px; }
+  .plan { flex: 0 0 430px; position: relative; height: 430px; }
+  .tag { position: absolute; top: 8px; left: 12px; font: 500 15px "IBM Plex Mono"; color: #66D4E8; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand"><img src="icon.svg" alt="">Swimming Pool<br>Builders Kenya</div>
+    <h1>Your dream pool starts with <span>one conversation.</span></h1>
+    <p class="sub">Design · Build · Finish — in all 47 counties of Kenya</p>
+    <div class="cta">WhatsApp 0714 855 296</div>
+  </div>
+  <div class="plan">
+    <div class="tag">PLAN · NOT TO SCALE</div>
+    <svg viewBox="0 0 430 430" width="430" height="430" aria-hidden="true">
+      <rect x="40" y="90" width="320" height="230" rx="18" fill="#EFDDC3" opacity=".92"/>
+      <rect x="74" y="122" width="252" height="166" rx="12" fill="#29B6D8" stroke="#E3F6FA" stroke-width="3"/>
+      <rect x="88" y="236" width="40" height="14" rx="3" fill="#6BD2E6"/>
+      <rect x="88" y="254" width="40" height="14" rx="3" fill="#8FE0EF"/>
+      <rect x="88" y="218" width="40" height="14" rx="3" fill="#B6EEF7"/>
+      <path d="M100 160c18 0 18-10 36-10s18 10 36 10 18-10 36-10 18 10 36 10" fill="none" stroke="#E3F6FA" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      <g stroke="#66D4E8" stroke-width="2">
+        <line x1="74" y1="350" x2="326" y2="350"/><line x1="74" y1="342" x2="74" y2="358"/><line x1="326" y1="342" x2="326" y2="358"/>
+        <line x1="392" y1="122" x2="392" y2="288"/><line x1="384" y1="122" x2="400" y2="122"/><line x1="384" y1="288" x2="400" y2="288"/>
+      </g>
+      <text x="200" y="384" text-anchor="middle" fill="#66D4E8" font-family="IBM Plex Mono" font-size="22">8 m</text>
+      <text x="404" y="212" fill="#66D4E8" font-family="IBM Plex Mono" font-size="22" transform="rotate(90 404 212)" text-anchor="middle">4 m</text>
+    </svg>
+  </div>
+</body>
+</html>

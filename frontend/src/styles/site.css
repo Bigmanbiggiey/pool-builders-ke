@@ -58,6 +58,14 @@
 /* Section eyebrow, e.g. "01 — DESIGN YOUR POOL" */
 @utility eyebrow { @apply font-mono text-[13px] tracking-wider text-pool uppercase; }
 
+/* Numbered eyebrows count the sections actually on the page, so a hidden section
+   (e.g. trust, until SPBK's facts exist) never leaves a gap in the numbers. */
+@layer base {
+  main { counter-reset: section; }
+}
+.eyebrow-n { counter-increment: section; }
+.eyebrow-n::before { content: counter(section, decimal-leading-zero) " — "; }
+
 /* Buttons */
 @utility btn {
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-bold no-underline transition-colors;
