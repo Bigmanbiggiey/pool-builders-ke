@@ -214,7 +214,9 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
             {size} · about {dims}
           </span>
           <span className="rounded-full bg-white/10 px-3 py-1.5">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
+          {showing3d && <span className="rounded-full bg-aqua/15 px-3 py-1.5 text-aqua">Figure is 1.7 m tall</span>}
         </figcaption>
+        {showing3d && <p className="m-0 mt-2.5 font-mono text-[11px] text-aqua/80">ILLUSTRATION · YOUR POOL IS DESIGNED WITH YOU</p>}
       </figure>
 
       {/* Controls */}

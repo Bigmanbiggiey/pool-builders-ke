@@ -98,7 +98,7 @@ Water is most of what makes it look real, so most of the effort goes there. In o
 | Metres on the walls as HTML labels that follow the view (custom shapes: the longest edges and the overall size) | `Pool3D.tsx` | Playwright: labels stay inside the figure |
 | Camera buttons: *Corner*, *Top*, *Eye level*, and **Side cut** (a cut-away down the length that shows the depth profile) | `scene.ts` | Playwright: a 25 × 12 m pool fits in every view |
 | A sideways drag turns the pool; an up-and-down drag scrolls the page (`touch-action: pan-y`). Turning eases to a stop (damping), and the camera can't go below the ground or into a wall | `Pool3D.tsx` | Playwright on a phone viewport |
-| **Stand here** spots, the phone version of walking around: *Stand at the steps*, *Sit on the lounger*, *Look from the house*. Each glides the camera there at 1.6 m eye height | `scene.ts` | Playwright: each spot moves the camera and the pool stays in view |
+| **Stand here** spots, the phone version of walking around: *At the steps* (or *At the shallow end*), *On the lounger* (seated, only when there are loungers), *Far side*. Each glides the camera there at 1.6 m eye height. *From the house* comes with the garden plot (H), which says where the house is | `scene.ts`, `props.ts` | Vitest: spots match the pool; browser check that each spot moves the camera |
 
 ## G3. Realism and wow (4–5 days)
 
