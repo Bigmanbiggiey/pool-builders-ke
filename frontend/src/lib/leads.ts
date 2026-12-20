@@ -33,9 +33,41 @@ export function utmParams(search: string): Record<string, string> {
   return out
 }
 
+/**
+ * UTM tags from the landing page (e.g. the TikTok bio link to /design/), kept for this tab so a
+ * lead sent from a later page is still credited. A newer tagged visit replaces them.
+ */
+const UTM_KEY = 'spbk-utm'
+
+export function rememberUtm(search: string, storage: Pick<Storage, 'setItem'> = sessionStorage): void {
+  const utm = utmParams(search)
+  if (!Object.keys(utm).length) return
+  try {
+    storage.setItem(UTM_KEY, JSON.stringify(utm))
+  } catch {
+    // storage off (private mode, quota): leads still log, just without the platform
+  }
+}
+
+export function storedUtm(storage: Pick<Storage, 'getItem'> = sessionStorage): Record<string, string> {
+  try {
+    const saved: unknown = JSON.parse(storage.getItem(UTM_KEY) ?? '{}')
+    if (!saved || typeof saved !== 'object') return {}
+    const out: Record<string, string> = {}
+    for (const [k, v] of Object.entries(saved)) {
+      if (k.startsWith('utm_') && typeof v === 'string') out[k] = v.slice(0, 80)
+    }
+    return utmParams(new URLSearchParams(out).toString())
+  } catch {
+    return {}
+  }
+}
+
 export function buildLeadBody(lead: LeadPayload, location: Pick<Location, 'pathname' | 'search'>): string {
   const page_url = (lead.page_url ?? location.pathname).slice(0, 300)
-  return JSON.stringify({ ...lead, page_url, ...utmParams(location.search) })
+  const fromUrl = utmParams(location.search)
+  const utm = Object.keys(fromUrl).length ? fromUrl : storedUtm()
+  return JSON.stringify({ ...lead, page_url, ...utm })
 }
 
 /** Fire-and-forget: survives the page opening WhatsApp. Never blocks the click. */

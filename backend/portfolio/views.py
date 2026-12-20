@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404, render
 from areas.models import County
 from catalog.models import PoolType
 from core import content
-from core.jsonld import breadcrumbs_jsonld
+from core.jsonld import breadcrumbs_jsonld, project_images_jsonld, project_list_jsonld
 
 from .models import Project
 from .plan import plan_drawing
@@ -17,6 +17,7 @@ def project_list(request):
         projects = projects.filter(pool_type__slug=type_slug)
     if county_slug:
         projects = projects.filter(county__slug=county_slug)
+    projects = list(projects)
     published = Project.objects.published()
     return render(
         request,
@@ -28,6 +29,10 @@ def project_list(request):
             "type_slug": type_slug,
             "county_slug": county_slug,
             "tiktok_builds": content.TIKTOK_BUILDS,
+            "jsonld": [
+                project_list_jsonld(projects),
+                breadcrumbs_jsonld([("Home", "/"), ("Projects", "/projects/")]),
+            ],
         },
     )
 
@@ -58,7 +63,8 @@ def project_detail(request, slug):
             ),
             "stages_props": {"steps": stage_items} if stage_items else None,
             "jsonld": [
-                breadcrumbs_jsonld([("Home", "/"), ("Projects", "/projects/"), (project.title, request.path)])
+                breadcrumbs_jsonld([("Home", "/"), ("Projects", "/projects/"), (project.title, request.path)]),
+                project_images_jsonld(project, images),
             ],
         },
     )

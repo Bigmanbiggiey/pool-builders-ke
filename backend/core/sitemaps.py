@@ -23,15 +23,24 @@ class PoolTypeSitemap(Sitemap):
     def location(self, obj):
         return reverse("catalog:pool_type", args=[obj.slug])
 
+    def lastmod(self, obj):
+        return obj.updated_at
+
 
 class ProjectSitemap(Sitemap):
     def items(self):
         return Project.objects.published()
 
+    def lastmod(self, obj):
+        return obj.updated_at
+
 
 class CountySitemap(Sitemap):
     def items(self):
         return County.objects.filter(published=True)
+
+    def lastmod(self, obj):
+        return obj.updated_at
 
 
 SITEMAPS = {"static": StaticSitemap, "pools": PoolTypeSitemap, "projects": ProjectSitemap, "areas": CountySitemap}

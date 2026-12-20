@@ -42,7 +42,7 @@ def home(request):
         "faqs": faq_list,
         "designer_props": designer_props(site),
         "stages_props": stages_props(stage_list),
-        "jsonld": [business_jsonld(site, request), faq_jsonld(faq_list)],
+        "jsonld": [business_jsonld(site, request, types), faq_jsonld(faq_list)],
     }
     return render(request, "core/home.html", ctx)
 

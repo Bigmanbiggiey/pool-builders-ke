@@ -24,6 +24,7 @@ class County(models.Model):
     published = models.BooleanField(
         default=False, help_text="Give the county its own page. Only publish once it has content."
     )
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]

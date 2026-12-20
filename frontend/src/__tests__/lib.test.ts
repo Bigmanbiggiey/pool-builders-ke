@@ -4,7 +4,7 @@ import {
   canStep, computePlan, describePlan, designQuery, dimsText, fitDims, INITIAL, parseDesign, poolBox, presetOf, shareTitle,
   sizeLabel, stepDims, urlWithDesign, VIEW_H, VIEW_W, type Design, type ExtraId, type ShapeId,
 } from '../lib/designer'
-import { buildLeadBody, hideToast, logLead, utmParams } from '../lib/leads'
+import { buildLeadBody, hideToast, logLead, rememberUtm, storedUtm, utmParams } from '../lib/leads'
 import { designerMessage, projectMessage } from '../lib/messages'
 
 describe('messages', () => {
@@ -140,6 +140,34 @@ describe('lead body', () => {
 
   it('ignores missing UTM tags', () => {
     expect(utmParams('')).toEqual({})
+  })
+})
+
+describe('UTM tags kept for the tab', () => {
+  afterEach(() => sessionStorage.clear())
+
+  it('credits a lead on a later page to the tagged landing page', () => {
+    rememberUtm('?utm_source=tiktok&utm_medium=bio')
+    const body = JSON.parse(buildLeadBody({ source: 'cta' }, { pathname: '/projects/', search: '' }))
+    expect(body).toMatchObject({ utm_source: 'tiktok', utm_medium: 'bio' })
+  })
+
+  it('prefers tags on the current page and lets a new tagged visit replace old ones', () => {
+    rememberUtm('?utm_source=tiktok&utm_medium=bio')
+    expect(JSON.parse(buildLeadBody({ source: 'cta' }, { pathname: '/', search: '?utm_source=x' })).utm_source).toBe('x')
+    rememberUtm('?utm_source=x&utm_medium=bio')
+    expect(storedUtm()).toEqual({ utm_source: 'x', utm_medium: 'bio' })
+  })
+
+  it('keeps nothing from an untagged visit and survives bad or blocked storage', () => {
+    rememberUtm('?shape=oval')
+    expect(storedUtm()).toEqual({})
+    sessionStorage.setItem('spbk-utm', '{not json')
+    expect(storedUtm()).toEqual({})
+    sessionStorage.setItem('spbk-utm', JSON.stringify({ utm_source: 7, other: 'x', utm_campaign: 'launch' }))
+    expect(storedUtm()).toEqual({ utm_campaign: 'launch' })
+    const blocked = { setItem: () => { throw new Error('quota') } }
+    expect(() => rememberUtm('?utm_source=tiktok', blocked)).not.toThrow()
   })
 })
 
