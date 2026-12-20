@@ -5,13 +5,14 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
 from core.sitemaps import SITEMAPS
-from core.views import robots_txt
+from core.views import csp_report, robots_txt
 
 urlpatterns = [
     path(settings.ADMIN_PATH, admin.site.urls),
     path("studio/", include("studio.urls")),
     path("sitemap.xml", sitemap, {"sitemaps": SITEMAPS}, name="sitemap"),
     path("robots.txt", robots_txt),
+    path("csp-report/", csp_report, name="csp_report"),
     path("", include("leads.urls")),
     path("", include("catalog.urls")),
     path("", include("portfolio.urls")),

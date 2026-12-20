@@ -18,7 +18,7 @@ def home(client) -> str:
 
 def test_lite_flag_set_before_anything_renders(client):
     head = home(client).split("</head>")[0]
-    script = re.search(r"<script>(.*?)</script>", head, flags=re.S).group(1)
+    script = re.search(r"<script[^>]*>(.*?)</script>", head, flags=re.S).group(1)
     assert head.index(script) < head.index("<link rel=\"preload\"")
     for signal in ("saveData", "2g", "deviceMemory<=2", "hardwareConcurrency<=2", '"lite"', '"js"'):
         assert signal in script

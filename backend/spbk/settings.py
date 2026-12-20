@@ -5,6 +5,8 @@ from pathlib import Path
 
 import dj_database_url
 
+from spbk.csp_policy import build_policy
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = BASE_DIR.parent
 
@@ -70,6 +72,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -91,6 +94,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.site",
@@ -186,7 +190,24 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "0"))
+    # HSTS is sent by Caddy (deploy/Caddyfile: one year), the one place for it. Django sends none,
+    # so the two can never disagree. See deploy/README.md, "Security headers".
+    SECURE_HSTS_SECONDS = 0
+
+
+
+# --- Content-Security-Policy (Django's built-in middleware; policy in spbk/csp_policy.py) -----
+CSP_POLICY = build_policy(
+    vite_dev_origin=f"http://localhost:{DJANGO_VITE['default']['dev_server_port']}" if DJANGO_VITE["default"]["dev_mode"] else "",
+    plausible_script=PLAUSIBLE_SCRIPT if PLAUSIBLE_DOMAIN else "",
+    # Uploaded photos on another host (object storage / CDN), e.g. https://media.poolbuilders.co.ke
+    media_host=os.environ.get("MEDIA_HOST", ""),
+)
+# Report-only until a week on staging shows no reports from normal use; then CSP_ENFORCE=1.
+if env_bool("CSP_ENFORCE"):
+    SECURE_CSP = CSP_POLICY
+else:
+    SECURE_CSP_REPORT_ONLY = CSP_POLICY
 
 LOGGING = {
     "version": 1,

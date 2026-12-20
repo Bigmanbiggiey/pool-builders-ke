@@ -1,10 +1,14 @@
 import json
+import logging
+from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 
 from . import content
 from .designer import parse_design
@@ -84,3 +88,46 @@ def robots_txt(request):
 
 def dumps_jsonld(data) -> str:
     return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
+csp_log = logging.getLogger("spbk.csp")
+CSP_REPORT_MAX_BYTES = 8 * 1024
+CSP_REPORTS_PER_MINUTE = 20
+
+
+def _no_query(url) -> str:
+    """Report URLs may carry visitors' query strings (e.g. a shared design): keep scheme, host and path."""
+    if not isinstance(url, str):
+        return ""
+    if "://" not in url:
+        return url[:80]  # keywords such as "inline" or "eval"
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}{parts.path}"[:200]
+
+
+@csrf_exempt
+@require_POST
+def csp_report(request):
+    """Browsers POST Content-Security-Policy violations here (the policy's report-uri). One log line
+    each, read from the server logs while the policy is report-only. Capped per IP so a flood can't
+    fill the logs; the body is never stored."""
+    from studio.security import client_ip
+
+    key = f"csp-report:{client_ip(request)}"
+    if cache.get_or_set(key, 0, 60) >= CSP_REPORTS_PER_MINUTE:
+        return HttpResponse(status=204)
+    cache.incr(key)
+    try:
+        body = request.read(CSP_REPORT_MAX_BYTES + 1)
+        report = json.loads(body) if len(body) <= CSP_REPORT_MAX_BYTES else {}
+    except (ValueError, UnicodeDecodeError, OSError):
+        report = {}
+    r = report.get("csp-report", {}) if isinstance(report, dict) else {}
+    if isinstance(r, dict) and r:
+        csp_log.warning(
+            "CSP violation: %s blocked %s on %s",
+            str(r.get("effective-directive") or r.get("violated-directive", ""))[:60],
+            _no_query(r.get("blocked-uri")),
+            _no_query(r.get("document-uri")),
+        )
+    return HttpResponse(status=204)

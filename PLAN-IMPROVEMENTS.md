@@ -135,6 +135,14 @@ Changes from the plan:
 
 **Done when** the CSP report-only header is live on staging with no violations from normal use of the site and the Studio.
 
+**Status (2026-12-19): built on `improve/f-hardening`.** Checked locally with a production build and the production policy: the public pages (designer, share, menu, toast, county band, 404), every Studio page, a real photo upload through the phone uploader, 2-step setup with its QR code and the dev admin produced **no CSP violations**. A deliberate inline script showed the chain works: the browser reported it, and `/csp-report/` logged one line. Lighthouse unchanged (home 98 / 100 / 100 / 100). pytest 118 (16 new), Vitest 52. **Still to do on staging:** a week of report-only, then `CSP_ENFORCE=1`; #31 on a real iPhone and Android phone.
+Changes from the plan:
+- **#31:** no `pillow-heif` yet, as planned (it waits for the phone test). What I found: iPhones should be fine (iOS hands the page a JPG for `accept="image/*"`, and the uploader re-encodes on the phone anyway). A HEIC only reaches the server from a browser that can't decode it (Chrome on some Samsungs); it is now recognised from its bytes and the owner is told how to switch the camera to JPG, instead of "isn't a photo we can read".
+- **#32:** "Where they came from" groups `utm_source` into TikTok (`tiktok`), X (`x`, `twitter`), Other and Direct (no tag), last 7 days, Owner only. Both bar lists now share `studio/_bars.html`, drawn in SVG with a `width` attribute instead of `style="width: …"`: the one inline style that the policy would have blocked.
+- **#34:** the policy lives in `spbk/csp_policy.py`. `style-src 'self'` with no exceptions: no page has a `style` attribute (tests check public and Studio pages), and islands set styles from script, which CSP allows. `script-src` uses the per-request nonce on the two inline scripts in `base.html`; JSON-LD needs none. Added `form-action 'self'`, `base-uri 'none'`, `object-src 'none'`, and `report-uri /csp-report/`: an endpoint that logs one line per report (no query strings, at most 20 a minute per IP, body never stored). `CSP_ENFORCE=1` switches to enforcing; `MEDIA_HOST` allows photos from object storage. In Vite dev mode only, the dev server and `'unsafe-inline'` are allowed.
+- **#35:** Caddy's header block uses `defer`, so its headers replace any the app also sends: no header is ever sent twice (this was already true for `nosniff`).
+- **#36:** `SECURE_HSTS_SECONDS` is fixed at 0, no longer read from `.env`; the `SECURE_HSTS_SECONDS=31536000` line is gone from the deploy steps, which now have a "Security headers" step.
+
 ---
 
 ## Decisions (defaults used unless you say otherwise)
