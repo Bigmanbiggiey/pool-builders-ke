@@ -1,7 +1,7 @@
 """Queries shared by several pages."""
 
 from areas.models import County
-from catalog.models import BuildStage, PoolType
+from catalog.models import BuildStage, Look, MaterialOption, PoolType
 from faq.models import FAQ
 from portfolio.models import NamedClient, Project, Testimonial
 
@@ -50,3 +50,20 @@ def faqs(home_only=False):
     if home_only:
         qs = qs.filter(show_on_home=True)
     return list(qs)
+
+
+def materials():
+    """The material studio's catalogue for the designer: active options by layer, and the looks
+    whose every part is still shown. Empty layers hide their row; no options hides the studio."""
+    layers = {key: [] for key, _ in MaterialOption.LAYERS}
+    for option in MaterialOption.objects.filter(active=True):
+        layers[option.layer].append(option.as_prop())
+    looks = []
+    for look in Look.objects.filter(active=True).select_related("finish", "waterline", "coping", "decking", "glow"):
+        if all(p.active for p in look.parts()):
+            looks.append({"key": look.key, "name": look.name, "line": look.line, "dusk": look.dusk,
+                          **{f: getattr(look, f).key for f in ("finish", "waterline", "coping", "decking", "glow")}})
+    if not any(layers.values()):
+        return None
+    return {"layers": layers, "looks": looks}
+

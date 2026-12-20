@@ -80,8 +80,8 @@ export class SkyLight {
     for (const s of [this.sky, this.envSky]) {
       s.scale.setScalar(300)
       const u = s.material.uniforms
-      u.turbidity.value = 6 // a little haze, like most days
-      u.rayleigh.value = 1.6
+      u.turbidity.value = 3.5 // a little haze, like most days
+      u.rayleigh.value = 2.4
       u.mieCoefficient.value = 0.005
       u.mieDirectionalG.value = 0.8
       u.cloudCoverage.value = 0.3

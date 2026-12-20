@@ -1,9 +1,11 @@
 """Reads a shared pool-designer link (/design/?shape=l-shape&size=family&x=steps,deck, or l=9.5&w=4
-for a custom size), so the share preview and the no-JS fallback show the same design the island draws.
+for a custom size, and m=finish,waterline,coping,deck,light for the material studio's picks), so the
+share preview and the no-JS fallback show the same design the island draws.
 
 Mirrors frontend/src/lib/designer.ts (option ids, limits, wording): keep the two in step.
 """
 
+import re
 from dataclasses import dataclass
 from math import floor, isfinite
 
@@ -12,7 +14,9 @@ SHAPE_PHRASE = {"rectangle": "A rectangle", "l-shape": "An L-shape", "freeform":
 SIZES = {"plunge": ("Plunge", 4.0, 3.0), "family": ("Family", 8.0, 4.0), "large": ("Large", 10.0, 5.0)}
 EXTRAS = {"jacuzzi": "Jacuzzi", "steps": "Steps", "lights": "Lights", "deck": "Deck"}
 LEN_MIN, LEN_MAX, WID_MIN, WID_MAX, STEP = 2.0, 25.0, 2.0, 12.0, 0.5
-KEYS = ("shape", "size", "x", "l", "w")
+KEYS = ("shape", "size", "x", "l", "w", "m")
+MATERIAL_LAYERS = ("finish", "waterline", "coping", "decking", "glow")
+_KEY = re.compile(r"^[a-z0-9-]{1,40}$")
 
 DEFAULT_SHAPE, DEFAULT_LEN, DEFAULT_WID, DEFAULT_EXTRAS = "rectangle", 8.0, 4.0, ("steps", "deck")
 
@@ -37,6 +41,9 @@ class SharedDesign:
     length: float
     width: float
     extras: tuple[str, ...]
+    # One option key per layer (MATERIAL_LAYERS order), or None when nothing was picked.
+    # Only the shape is checked here; the view keeps keys that exist in the catalogue.
+    materials: tuple[str, ...] | None = None
 
     @property
     def preset(self) -> str | None:
@@ -62,7 +69,8 @@ class SharedDesign:
     @property
     def query(self) -> str:
         size = f"size={self.preset}" if self.preset else f"l={_num(self.length)}&w={_num(self.width)}"
-        return f"shape={self.shape}&{size}&x={','.join(self.extras)}"
+        picks = f"&m={','.join(self.materials)}" if self.materials else ""
+        return f"shape={self.shape}&{size}&x={','.join(self.extras)}{picks}"
 
     @property
     def message(self) -> str:
@@ -97,4 +105,6 @@ def parse_design(params) -> SharedDesign | None:
         extras = tuple(e for e in EXTRAS if e in picked)
     else:
         extras = DEFAULT_EXTRAS
-    return SharedDesign(shape, length, width, extras)
+    picks = tuple(params.get("m", "").split(","))
+    materials = picks if len(picks) == len(MATERIAL_LAYERS) and all(_KEY.match(k) for k in picks) else None
+    return SharedDesign(shape, length, width, extras, materials)

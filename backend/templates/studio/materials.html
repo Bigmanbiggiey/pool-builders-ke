@@ -1,0 +1,30 @@
+{% extends "studio/base.html" %}
+{% block title %}Materials{% endblock %}{% block heading %}Materials{% endblock %}{% block heading2 %}Materials{% endblock %}
+{% block back %}<a href="{% url 'studio:more' %}" aria-label="Back" class="-ml-2.5 flex size-11 items-center justify-center text-white">{% include "studio/_icon.html" with name="back" size=22 %}</a>{% endblock %}
+{% block content %}
+<p class="mt-0 mb-5 max-w-[640px] text-[15px] leading-relaxed text-slate">What visitors can pick in the pool designer’s material studio. Hide anything you don’t offer; add what you do. Swatch colours are stand-ins until you add real photos.</p>
+
+<section aria-labelledby="looks-h" class="mb-7">
+  <div class="mb-2.5 flex items-center justify-between gap-3"><h2 id="looks-h" class="m-0 text-[19px] font-bold">Looks</h2><a href="{% url 'studio:look_new' %}" class="btn btn-white min-h-11 border-2 border-[#C5D6DD] text-sm">{% include "studio/_icon.html" with name="plus" size=16 %} New look</a></div>
+  <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
+  {% for look in looks %}<li><a href="{% url 'studio:look_edit' look.pk %}" class="flex items-center gap-3 rounded-[18px] border border-rule bg-white px-4 py-3 text-ink no-underline">
+    <svg aria-hidden="true" width="64" height="40" viewBox="0 0 64 40" class="flex-none rounded-lg"><rect width="64" height="10" fill="{{ look.decking.colour }}"/><rect y="10" width="64" height="5" fill="{{ look.coping.colour }}"/><rect y="15" width="64" height="5" fill="{% if look.waterline.key == 'none' %}{{ look.finish.colour }}{% else %}{{ look.waterline.colour }}{% endif %}"/><rect y="20" width="64" height="20" fill="{{ look.finish.water }}"/></svg>
+    <span class="min-w-0 flex-1"><b class="text-[16px]">{{ look.name }}</b><span class="block truncate text-sm text-slate">{{ look.finish.name }} · {{ look.coping.name }} · {{ look.decking.name }}</span></span>
+    {% include "studio/_shown_chip.html" with shown=look.active %}</a></li>
+  {% empty %}<li class="rounded-[18px] border border-dashed border-[#C5D6DD] p-6 text-center text-slate">No looks yet.</li>{% endfor %}
+  </ul>
+</section>
+
+{% for key, label, options in layers %}
+<section aria-labelledby="layer-{{ key }}" class="mb-7">
+  <div class="mb-2.5 flex items-center justify-between gap-3"><h2 id="layer-{{ key }}" class="m-0 text-[19px] font-bold">{{ label }}</h2><a href="{% url 'studio:material_new' %}?layer={{ key }}" class="btn btn-white min-h-11 border-2 border-[#C5D6DD] text-sm">{% include "studio/_icon.html" with name="plus" size=16 %} Add</a></div>
+  <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
+  {% for o in options %}<li><a href="{% url 'studio:material_edit' o.pk %}" class="flex items-center gap-3 rounded-[18px] border border-rule bg-white px-4 py-3 text-ink no-underline">
+    <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" class="flex-none"><rect width="44" height="44" rx="10" fill="{{ o.colour }}" stroke="#0B1D2C" stroke-opacity=".1"/>{% if o.water %}<rect x="6" y="26" width="32" height="12" rx="4" fill="{{ o.water }}"/>{% endif %}</svg>
+    <span class="min-w-0 flex-1"><b class="text-[16px]">{{ o.name }}</b><span class="block truncate text-sm text-slate">{{ o.line|default:o.get_pattern_display }}</span></span>
+    {% include "studio/_shown_chip.html" with shown=o.active %}</a></li>
+  {% empty %}<li class="rounded-[18px] border border-dashed border-[#C5D6DD] p-6 text-center text-slate">None. This row is hidden in the designer.</li>{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

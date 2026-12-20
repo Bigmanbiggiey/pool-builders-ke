@@ -17,16 +17,18 @@ import {
   Scene, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three'
 import type { Design } from '../designer'
+import type { ResolvedMaterials } from '../materials'
 import {
   CORNER_ELEVATION, DEFAULT_AZIMUTH, direction, easeInOut, fitDistance, lerpPose, TOP_UP, TURNS, UP, type CameraView,
   type Pose,
 } from './camera'
-import { poolModel, type Box, type Pool3DModel, type Pt } from './geometry'
+import { offsetOutline, poolModel, type Box, type Pool3DModel, type Pt } from './geometry'
 import {
   cutLine, EYE_HEIGHT, loungers, LOUNGER, nearSides, PERSON_HEIGHT, personSpot, spansAt, spots, type Spot,
 } from './props'
 import { FrameMonitor, gpuName, initialTier, isPhone, TIERS, type Tier } from './quality'
 import { lightingAt, SkyLight, TIMES } from './sky'
+import { disposeTextures, surfaceTextures } from './textures'
 import { addRipple, rippleNormalMap, WATER_LEVEL, waterMaterial, waterUniforms, withCaustics, type WaterUniforms } from './water'
 
 export type { CameraView } from './camera'
@@ -56,6 +58,12 @@ export interface PoolScene {
   setHour(hour: number): void
   /** A tap on the canvas, in CSS pixels from its top left: ripples where it hits the water. */
   tap(x: number, y: number): boolean
+  /** The material studio's picks; null for the plain look. */
+  setMaterials(m: ResolvedMaterials | null): void
+  /** Swoop down to the water's edge (tile and coping). */
+  closeUp(): void
+  /** A slow turn to show a new look off. */
+  showOff(): void
   /** Off screen or in a hidden tab: stop drawing. */
   setVisible(visible: boolean): void
   tier(): Tier
@@ -75,6 +83,8 @@ export const COLORS = {
   jacuzziSide: '#D2C9BA',
   jacuzziWater: '#5FD0E6',
   lamp: '#FFD9A0',
+  coping: '#F2EEE6',
+  band: '#2E6FD1',
   person: '#0B1D2C',
   cushion: '#FFFFFF',
   frame: '#AFC0C8',
@@ -88,6 +98,8 @@ const GLIDE_MS = 650
 const GROW_MS = 400
 const HEAD_ROOM = 1.8
 const BASIN = { width: 0.75, depth: 0.85 }
+const COPING = { width: 0.32, height: 0.04 }
+const BAND_DEPTH = 0.26
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
@@ -96,6 +108,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 export interface PoolMaterials {
   ground: MeshStandardMaterial
   deck: MeshStandardMaterial
+  coping: MeshStandardMaterial
+  band: MeshStandardMaterial
   wall: MeshStandardMaterial
   floor: MeshStandardMaterial
   step: MeshStandardMaterial
@@ -121,6 +135,8 @@ export function makeMaterials(opts: { clip?: Plane[]; water?: WaterUniforms } = 
   return {
     ground: std(COLORS.ground, { roughness: 1 }),
     deck: std(COLORS.deck, { roughness: 0.9 }),
+    coping: std(COLORS.coping, { roughness: 0.8, side: DoubleSide }),
+    band: under(std(COLORS.band, { roughness: 0.35, side: DoubleSide })),
     wall: under(std(COLORS.wall, { side: DoubleSide, roughness: 0.7 })),
     floor: under(std(COLORS.floor, { roughness: 0.7 })),
     step: under(std(COLORS.step, { roughness: 0.7 })),
@@ -174,7 +190,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
   let hour = TIMES[1].hour
   let night = 0
   let current: Pose = { pos: new Vector3(10, 10, 10), target: new Vector3(), up: UP.clone(), fov: FOV }
-  let glide: { from: Pose; to: Pose; start: number } | null = null
+  let glide: { from: Pose; to: Pose; start: number; ms: number } | null = null
   let resizeTween: { from: Design; to: Design; start: number } | null = null
   let rising: { names: Set<string>; start: number } | null = null
   let velocity = 0
@@ -185,6 +201,34 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
   const clock0 = performance.now()
   const monitor = new FrameMonitor(tierId, (t) => applyTier(t))
   let bloom: { render: () => void; setSize: (w: number, h: number) => void; dispose: () => void } | null = null
+  let picked: ResolvedMaterials | null = null
+  let glowColour = COLORS.lamp as string
+
+  /** Put the picked surfaces on the shared materials (or back to the plain look). */
+  const applyMaterials = () => {
+    const surface = (m: MeshStandardMaterial, o: ResolvedMaterials[keyof ResolvedMaterials] | null, plain: string) => {
+      const t = o ? surfaceTextures(o, renderer.capabilities.getMaxAnisotropy() > 4 ? 4 : 1) : null
+      const hadMap = !!m.map, hadNormal = !!m.normalMap
+      m.map = t?.map ?? null
+      m.normalMap = t?.normalMap ?? null
+      m.color.set(t ? '#FFFFFF' : o ? o.colour : plain)
+      if (hadMap !== !!m.map || hadNormal !== !!m.normalMap) m.needsUpdate = true
+    }
+    surface(mats.floor, picked?.finish ?? null, COLORS.floor)
+    surface(mats.wall, picked?.finish ?? null, COLORS.wall)
+    surface(mats.step, picked?.finish ?? null, COLORS.step)
+    surface(mats.deck, picked?.decking ?? null, COLORS.deck)
+    surface(mats.coping, picked?.coping ?? null, COLORS.coping)
+    const band = picked?.waterline
+    surface(mats.band, band && band.pattern !== 'none' ? band : null, COLORS.band)
+    pool?.getObjectByName('band')?.traverse((o) => (o.visible = !!band && band.pattern !== 'none'))
+    // The water takes the finish's colour; its depth does the rest (absorption).
+    const water = mats.water as unknown as { attenuationColor?: { set: (c: string) => void } }
+    water.attenuationColor?.set(picked?.finish.water ?? COLORS.waterTint)
+    glowColour = picked?.glow.colour ?? COLORS.lamp
+    mats.lamp.color.set(glowColour)
+    mats.lamp.emissive.set(glowColour)
+  }
 
   const applyTier = (t: Tier) => {
     tierId = t
@@ -238,6 +282,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
 
   const poseFor = (v: CameraView, az: number): Pose => {
     if (!model) return current
+    if (closeUpOn) return edgePose() ?? current
     if (spot) {
       const s = spots(model).find((x) => x.id === spot)
       if (s) return { pos: world(s.eye[0], s.eye[1], s.eye[2]), target: world(s.look[0], s.look[1], s.look[2]), up: UP.clone(), fov: SPOT_FOV }
@@ -315,7 +360,10 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     // Pool lights: glow at night, barely there by day.
     mats.lamp.emissiveIntensity = 0.4 + 3.6 * night
     pool?.traverse((o) => {
-      if (o instanceof PointLight) o.intensity = 6 * night
+      if (o instanceof PointLight) {
+        o.intensity = 6 * night
+        o.color.set(glowColour)
+      }
     })
   }
 
@@ -358,6 +406,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     ;(mats.water as { thickness?: number }).thickness = model.depth
     pool = buildPool(model, { centre, cutY, mats, shadows: TIERS[tierId].shadowMap > 0 })
     scene.add(pool)
+    applyMaterials()
     fitShadow()
     setLight()
     setCut()
@@ -382,7 +431,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       else busy = true
     }
     if (glide) {
-      const t = (now - glide.start) / GLIDE_MS
+      const t = (now - glide.start) / glide.ms
       apply(t >= 1 ? glide.to : lerpPose(glide.from, glide.to, t))
       if (t >= 1) glide = null
       else busy = true
@@ -419,7 +468,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     if (!raf && visible) raf = requestAnimationFrame(tick)
   }
 
-  const moveTo = (to: Pose) => {
+  const moveTo = (to: Pose, ms = GLIDE_MS) => {
     velocity = 0
     if (reducedMotion() || !model) {
       glide = null
@@ -427,9 +476,18 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       draw()
       return
     }
-    glide = { from: { ...current, pos: current.pos.clone(), target: current.target.clone(), up: current.up.clone() }, to, start: performance.now() }
+    glide = { from: { ...current, pos: current.pos.clone(), target: current.target.clone(), up: current.up.clone() }, to, start: performance.now(), ms }
     requestDraw()
   }
+
+  /** The water's edge, close: from over the water towards the far wall, just above the water line. */
+  const edgePose = (): Pose | null => {
+    if (!model) return null
+    // Standing on the near edge, looking down at the far wall's waterline and coping.
+    const x = model.len / 2, y = Math.min(model.wid + 0.5, 4.5)
+    return { pos: world(x, y, 1.6), target: world(x, 0, -0.1), up: UP.clone(), fov: 32 }
+  }
+  let closeUpOn = false
 
   const setCut = () => {
     cut.constant = view === 'cut' && !spot ? cutZ : 1e6
@@ -479,26 +537,46 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
     setView(v) {
       view = v
       spot = null
+      closeUpOn = false
       if (v === 'corner' || v === 'eye') azimuth = DEFAULT_AZIMUTH
       setCut()
       moveTo(poseFor(view, azimuth))
     },
     turn(deg) {
-      if (spot || !TURNS[view] || glide) return
+      if (spot || closeUpOn || !TURNS[view] || glide) return
       azimuth += deg
       apply(poseFor(view, azimuth))
       draw()
     },
     fling(v) {
-      if (spot || !TURNS[view] || reducedMotion()) return
+      if (spot || closeUpOn || !TURNS[view] || reducedMotion()) return
       velocity = Math.max(-6, Math.min(6, v))
       requestDraw()
     },
     spots: () => (model ? spots(model) : []),
     goTo(id) {
       spot = id
+      closeUpOn = false
       setCut()
       moveTo(poseFor(view, azimuth))
+    },
+    setMaterials(m) {
+      picked = m
+      applyMaterials()
+      setLight()
+      draw()
+    },
+    closeUp() {
+      closeUpOn = true
+      spot = null
+      setCut()
+      const to = edgePose()
+      if (to) moveTo(to, 900)
+    },
+    showOff() {
+      if (spot || closeUpOn || !TURNS[view]) return
+      azimuth += 28
+      moveTo(poseFor(view, azimuth), 1400)
     },
     setHour(h) {
       hour = Math.min(21, Math.max(6, h))
@@ -549,6 +627,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       Object.values(mats).forEach((m: Material) => m.dispose())
       bloom?.dispose()
       skyLight.dispose()
+      disposeTextures()
       renderer.dispose()
       renderer.forceContextLoss()
     },
@@ -632,17 +711,70 @@ export function buildPool(
 
   // Walls: one quad per outline edge, from the deck down to the floor. An infinity edge's far wall
   // stops at the water line, so the water spills over it.
-  const pos: number[] = []
+  // UVs in metres (along the wall, then down), so textures keep their real size.
+  const pos: number[] = [], uv: number[] = []
+  const farEdge = (a: Pt, b: Pt) => m.infinity && a[0] === m.len && b[0] === m.len
+  let run = 0
   m.outline.forEach((a, i) => {
     const b = m.outline[(i + 1) % m.outline.length]
-    const top = m.infinity && a[0] === m.len && b[0] === m.len ? WATER_LEVEL : 0
+    const top = farEdge(a, b) ? WATER_LEVEL : 0
     const [ax, az] = toWorld(a), [bx, bz] = toWorld(b)
+    const len = Math.hypot(bx - ax, bz - az)
     pos.push(ax, top, az, bx, top, bz, bx, -m.depth, bz, ax, top, az, bx, -m.depth, bz, ax, -m.depth, az)
+    uv.push(run, top, run + len, top, run + len, -m.depth, run, top, run + len, -m.depth, run, -m.depth)
+    run += len
   })
   const walls = new BufferGeometry()
   walls.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  walls.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   walls.computeVertexNormals()
   add(walls, mats.wall, 'walls')
+
+  // Waterline tile: a band just inside the walls, from the deck down past the water line.
+  const band = new Group()
+  band.name = 'band'
+  band.visible = false
+  const bandPos: number[] = [], bandUv: number[] = []
+  run = 0
+  const inner = offsetOutline(m.outline, -0.004)
+  inner.forEach((a, i) => {
+    const b = inner[(i + 1) % inner.length]
+    const [ax, az] = toWorld(a), [bx, bz] = toWorld(b)
+    const len = Math.hypot(bx - ax, bz - az)
+    if (!farEdge(m.outline[i], m.outline[(i + 1) % m.outline.length])) {
+      const lo = -BAND_DEPTH
+      bandPos.push(ax, 0, az, bx, 0, bz, bx, lo, bz, ax, 0, az, bx, lo, bz, ax, lo, az)
+      bandUv.push(run, 0, run + len, 0, run + len, lo, run, 0, run + len, lo, run, lo)
+    }
+    run += len
+  })
+  const bandGeo = new BufferGeometry()
+  bandGeo.setAttribute('position', new Float32BufferAttribute(bandPos, 3))
+  bandGeo.setAttribute('uv', new Float32BufferAttribute(bandUv, 2))
+  bandGeo.computeVertexNormals()
+  add(bandGeo, mats.band, 'band-tiles', band)
+  group.add(band)
+
+  // Coping: a slab round the edge, a little proud of the deck (not along an infinity edge).
+  const outer = offsetOutline(m.outline, COPING.width)
+  const cPos: number[] = [], cUv: number[] = []
+  const y = COPING.height
+  m.outline.forEach((a, i) => {
+    const j = (i + 1) % m.outline.length
+    if (farEdge(a, m.outline[j])) return
+    const [ax, az] = toWorld(a), [bx, bz] = toWorld(m.outline[j])
+    const [cx, cz] = toWorld(outer[j]), [dx, dz] = toWorld(outer[i])
+    // Top face, then the small lip facing the water.
+    cPos.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz)
+    cUv.push(ax, az, bx, bz, cx, cz, ax, az, cx, cz, dx, dz)
+    cPos.push(ax, y, az, ax, -0.02, az, bx, -0.02, bz, ax, y, az, bx, -0.02, bz, bx, y, bz)
+    cUv.push(ax, y, ax, 0, bx, 0, ax, y, bx, 0, bx, y)
+  })
+  const coping = new BufferGeometry()
+  coping.setAttribute('position', new Float32BufferAttribute(cPos, 3))
+  coping.setAttribute('uv', new Float32BufferAttribute(cUv, 2))
+  coping.computeVertexNormals()
+  add(coping, mats.coping, 'coping', group, true)
 
   add(flat(m.outline, toWorld, -m.depth), mats.floor, 'floor')
 

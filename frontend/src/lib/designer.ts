@@ -1,3 +1,5 @@
+import { parsePick, pickParam, type MaterialPick } from './materials'
+
 /** "Draw your pool": options, the design state, its share link and the plan geometry.
  *  The plan is an SVG in a 160 × 100 box. `core/designer.py` reads the same link on the server:
  *  keep the two in step (option ids, limits, wording). */
@@ -40,6 +42,8 @@ export interface Design {
   wid: number
   /** always in option order */
   extras: ExtraId[]
+  /** Material studio picks; absent until the visitor picks a look or a surface. */
+  materials?: MaterialPick
 }
 
 export const INITIAL: Design = { shape: 'rectangle', len: 8, wid: 4, extras: ['steps', 'deck'] }
@@ -87,9 +91,10 @@ export function canStep(d: Design, dim: 'len' | 'wid', delta: number): boolean {
   return dim === 'len' ? next.len !== d.len : next.wid !== d.wid
 }
 
-/* ---------- Share link: ?shape=l-shape&size=family&x=steps,deck (or l=9.5&w=4 for a custom size) ---------- */
+/* ---------- Share link: ?shape=l-shape&size=family&x=steps,deck (or l=9.5&w=4 for a custom size),
+   plus m=finish,waterline,coping,deck,light for the material studio ---------- */
 
-export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w'] as const
+export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w', 'm'] as const
 
 /** Unknown or missing values fall back to the defaults; `shared` says the link carried a design. */
 export function parseDesign(search: string): { design: Design; shared: boolean } {
@@ -102,14 +107,16 @@ export function parseDesign(search: string): { design: Design; shared: boolean }
   const l = Number(q.get('l')), w = Number(q.get('w'))
   if (q.has('l') && q.has('w') && Number.isFinite(l) && Number.isFinite(w) && l > 0 && w > 0) dims = fitDims(l, w)
   const extras = q.has('x') ? ordered((q.get('x') ?? '').split(',').filter(isExtra)) : INITIAL.extras
-  return { design: { shape, len: dims.len, wid: dims.wid, extras }, shared }
+  // The picks' keys are checked against the catalogue by the designer, which has it.
+  const materials = parsePick(q.get('m'))
+  return { design: { shape, len: dims.len, wid: dims.wid, extras, ...(materials ? { materials } : {}) }, shared }
 }
 
 /** Plain ids and numbers only, so nothing needs escaping and the commas stay readable. */
 export function designQuery(d: Design): string {
   const preset = presetOf(d)
   const size = preset ? `size=${preset}` : `l=${d.len}&w=${d.wid}`
-  return `shape=${d.shape}&${size}&x=${d.extras.join(',')}`
+  return `shape=${d.shape}&${size}&x=${d.extras.join(',')}${d.materials ? `&m=${pickParam(d.materials)}` : ''}`
 }
 
 /** The current URL with the design swapped in, keeping any other params (UTM tags) and the hash. */

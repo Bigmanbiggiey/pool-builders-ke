@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Design } from '../../lib/designer'
+import type { ResolvedMaterials } from '../../lib/materials'
 import { TURNS, VIEWS, type CameraView } from '../../lib/pool3d/camera'
 import { createPoolScene, type Label, type PoolScene, type Spot } from '../../lib/pool3d/scene'
 import { nearestTime, TIMES } from '../../lib/pool3d/sky'
 
+/** Something the material studio wants shown: a look (a slow turn to show it off; night for a
+ *  dusk look when the pool has lights), or the water's edge close up (tile and coping). */
+export interface Pool3DFocus {
+  n: number
+  kind: 'look' | 'edge' | 'surface'
+  dusk?: boolean
+}
+
 export interface Pool3DProps {
   design: Design
+  materials?: ResolvedMaterials | null
+  focus?: Pool3DFocus
   /** WebGL failed to start, or the phone took the context away: the designer goes back to the plan. */
   onFail: () => void
   /** The first picture is drawn. */
@@ -25,7 +36,7 @@ const hasLights = (d: Design) => d.extras.includes('lights')
 
 /** The 3D view. Its own chunk (with Three.js): the designer loads it with import() after the 3D tap.
  *  The canvas is hidden from screen readers; the figure around it carries the description. */
-export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
+export function Pool3D({ design, materials = null, focus, onFail, onReady }: Pool3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const labelsRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<PoolScene | null>(null)
@@ -35,7 +46,9 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
   failRef.current = onFail
   const shownRef = useRef<Design | null>(null)
   const [view, setView] = useState<CameraView>('corner')
-  const [spot, setSpot] = useState<Spot['id'] | null>(null)
+  const [spot, setSpot] = useState<Spot['id'] | 'edge' | null>(null)
+  const materialsRef = useRef(materials)
+  materialsRef.current = materials
   const [spotList, setSpotList] = useState<Spot[]>([])
   // Lights picks night, so the pool lights show; the slider moves the sun.
   const [hour, setHour] = useState(() => (hasLights(design) ? NIGHT : NOON))
@@ -57,6 +70,7 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     scene.onLabels((labels) => placeLabels(labelsRef.current, labels, canvas.clientWidth, canvas.clientHeight))
     scene.resize(canvas.clientWidth, canvas.clientHeight)
     scene.setHour(hourRef.current)
+    scene.setMaterials(materialsRef.current)
     scene.update(designRef.current)
     shownRef.current = designRef.current
     setSpotList(scene.spots())
@@ -110,6 +124,29 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     else if (hourRef.current > TIMES[2].hour + 0.5) pickHour(NOON)
   }, [design])
 
+  useEffect(() => {
+    sceneRef.current?.setMaterials(materials)
+  }, [materials])
+
+  // The material studio asks to show something off.
+  const focusSeen = useRef(focus?.n ?? 0)
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene || !focus || focus.n === focusSeen.current) return
+    focusSeen.current = focus.n
+    if (focus.kind === 'edge') {
+      setSpot('edge')
+      scene.closeUp()
+    } else if (focus.kind === 'look') {
+      if (spot === 'edge') {
+        setSpot(null)
+        scene.setView(view)
+      }
+      scene.showOff()
+      if (focus.dusk) pickHour(hasLights(designRef.current) ? NIGHT : TIMES[2].hour)
+    }
+  }, [focus])
+
   const pickHour = (h: number) => {
     hourRef.current = h
     setHour(h)
@@ -143,6 +180,7 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
     sceneRef.current?.goTo(id)
   }
   const canTurn = TURNS[view] && !spot
+  const closeUp = spot === 'edge'
 
   // Sideways drag turns the pool. touch-action: pan-y leaves up-and-down to the page, so a vertical
   // swipe still scrolls (the browser cancels the pointer when it takes over).
@@ -206,6 +244,15 @@ export function Pool3D({ design, onFail, onReady }: Pool3DProps) {
           ))}
         </div>
       </div>
+
+      {closeUp && (
+        <div className="mt-2 flex items-center justify-between gap-2 text-[13px] text-mist">
+          <span>Close-up of the edge</span>
+          <button type="button" onClick={() => pickView(view)} className={`${btn} border-white/20 px-3`}>
+            Show the whole pool
+          </button>
+        </div>
+      )}
 
       <div role="group" aria-label="Camera" className="mt-3 grid grid-cols-4 gap-1.5">
         {VIEWS.map((v) => (

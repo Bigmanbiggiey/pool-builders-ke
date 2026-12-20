@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 
 from areas.models import County
-from catalog.models import PoolType
+from catalog.models import Look, MaterialOption, PoolType
 from core.models import SiteSettings
 from faq.models import FAQ
 from portfolio.models import NamedClient, Project, Testimonial
@@ -310,3 +310,59 @@ class CodeForm(forms.Form):
     code = forms.CharField(max_length=16, widget=forms.TextInput(attrs={
         "inputmode": "numeric", "autocomplete": "one-time-code", "autofocus": True, "placeholder": "••••••"}))
     trust = forms.BooleanField(required=False, label="Trust this phone for 30 days")
+
+
+# --- Material studio ----------------------------------------------------------------------
+
+class ColourInput(forms.TextInput):
+    input_type = "color"
+
+
+class MaterialOptionForm(StyledForm, forms.ModelForm):
+    class Meta:
+        model = MaterialOption
+        fields = ["name", "line", "colour", "water", "pattern", "order", "active", "key"]
+        widgets = {"colour": ColourInput(), "water": ColourInput()}
+        help_texts = {"key": "Short id for share links, e.g. coral-stone. Fixed once saved."}
+
+    def __init__(self, *args, layer: str = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.layer = self.instance.layer if self.instance.pk else layer
+        if self.instance.pk:
+            self.fields.pop("key")  # links already shared use it
+        if self.layer != "finish":
+            self.fields.pop("water")
+        self.style()
+        for name in ("colour", "water"):
+            if name in self.fields:
+                self.fields[name].widget.attrs["class"] = "h-12 w-24 cursor-pointer rounded-xl border-2 border-[#C5D6DD] bg-white p-1"
+
+    def clean_key(self):
+        key = self.cleaned_data["key"]
+        if MaterialOption.objects.filter(layer=self.layer, key=key).exists():
+            raise forms.ValidationError("That id is taken in this list.")
+        return key
+
+    def clean(self):
+        data = super().clean()
+        if self.layer == "finish" and not data.get("water"):
+            self.add_error("water", "Pick the colour the water takes over this finish.")
+        return data
+
+    def save(self, commit=True):
+        self.instance.layer = self.layer
+        return super().save(commit)
+
+
+class LookForm(StyledForm, forms.ModelForm):
+    class Meta:
+        model = Look
+        fields = ["name", "line", "finish", "waterline", "coping", "decking", "glow", "dusk", "order", "active", "key"]
+        help_texts = {"key": "Short id, e.g. diani. Fixed once saved."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields.pop("key")
+        self.style()
+

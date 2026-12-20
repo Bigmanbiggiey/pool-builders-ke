@@ -6,12 +6,16 @@ import {
   type Design, type ExtraId, type ShapeId, type SizeId,
 } from '../lib/designer'
 import { logLead } from '../lib/leads'
+import { lookOf, materialLines, pickOf, resolve, validPick, type Catalogue, type Layer, type Look, type MaterialPick } from '../lib/materials'
 import { supports3D } from '../lib/pool3d/support'
-import type { Pool3DProps } from './pool3d/Pool3D'
+import { MaterialStudio } from './MaterialStudio'
+import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
   whatsapp: string
+  /** The material studio's catalogue (Studio → Materials); null or absent hides the studio. */
+  materials?: Catalogue | null
 }
 
 const DIM = '#66D4E8'
@@ -23,10 +27,17 @@ type View = 'plan' | '3d'
 /** idle: never opened · loading: fetching the 3D code · ready: drawn · failed: back to the plan for good */
 type Status3D = 'idle' | 'loading' | 'ready' | 'failed'
 
-export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
-  // A shared link (?shape=…&size=…&x=…) opens the same design.
-  const [{ design: initial, shared }] = useState(() => parseDesign(window.location.search))
+export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesignerProps) {
+  // A shared link (?shape=…&size=…&x=…&m=…) opens the same design; picks no longer in the catalogue are dropped.
+  const [{ design: initial, shared }] = useState(() => {
+    const parsed = parseDesign(window.location.search)
+    const { materials: picked, ...rest } = parsed.design
+    const ok = validPick(picked, catalogue)
+    return { ...parsed, design: ok ? { ...rest, materials: ok } : rest }
+  })
   const [design, setDesign] = useState<Design>(initial)
+  const [previousPick, setPreviousPick] = useState<MaterialPick | undefined>(undefined)
+  const [focus, setFocus] = useState<Pool3DFocus | undefined>(undefined)
   const [location, setLocation] = useState('')
   const [readout, setReadout] = useState('')
   const [shareNote, setShareNote] = useState('')
@@ -43,7 +54,12 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
   const size = sizeLabel(design)
   const dims = dimsText(design)
   const extraLabels = design.extras.map((e) => EXTRAS[e])
-  const message = designerMessage({ shape: SHAPES[design.shape], size, dims, extras: extraLabels, location })
+  const resolved = resolve(design.materials, catalogue)
+  const look = lookOf(design.materials, catalogue)
+  const message = designerMessage({
+    shape: SHAPES[design.shape], size, dims, extras: extraLabels, location,
+    materials: materialLines(resolved, look?.name, design.extras.includes('lights')),
+  })
 
   // Keep the address bar in step once the visitor changes something (a plain visit stays a plain URL).
   useEffect(() => {
@@ -63,6 +79,27 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
       else picked.add(id)
       return { ...d, extras: (Object.keys(EXTRAS) as ExtraId[]).filter((e) => picked.has(e)) }
     })
+  // Material studio. Each change remembers the picks before it, for "Compare".
+  const pickMaterials = (next: MaterialPick, f: Pool3DFocus) => {
+    setPreviousPick(design.materials)
+    update((d) => ({ ...d, materials: next }))
+    setFocus(f)
+  }
+  const n = () => (focus?.n ?? 0) + 1
+  const onLook = (l: Look) => pickMaterials(pickOf(l), { n: n(), kind: 'look', dusk: l.dusk })
+  const onSurface = (layer: Layer, key: string) => {
+    const base = design.materials ?? pickOf(catalogue!.looks[0] ?? firstOfEach(catalogue!))
+    // Tile and coping are at the water's edge: the 3D view swoops in to show them.
+    pickMaterials({ ...base, [layer]: key }, { n: n(), kind: layer === 'waterline' || layer === 'coping' ? 'edge' : 'surface' })
+  }
+  const onCompare = () => {
+    if (!previousPick) return
+    const back = previousPick
+    setPreviousPick(design.materials)
+    update((d) => ({ ...d, materials: back }))
+    setFocus({ n: n(), kind: 'look', dusk: false })
+  }
+
   const step = (dim: 'len' | 'wid', delta: number) => {
     if (!canStep(design, dim, delta)) return
     const next = stepDims(design, dim, delta)
@@ -157,13 +194,14 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
         </div>
         {showing3d && Viewer && (
           <div role="img" aria-label={describePlan(design, '3d')}>
-            <Viewer design={design} onFail={fail3d} onReady={() => setStatus3d('ready')} />
+            <Viewer design={design} materials={resolved} focus={focus} onFail={fail3d} onReady={() => setStatus3d('ready')} />
           </div>
         )}
         <div className="relative" hidden={showing3d}>
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
-          {plan.deck && <rect {...box(plan.deck)} rx={5} fill="#EFDDC3" opacity={0.92} />}
-          <path d={plan.poolPath} fill="#29B6D8" stroke="#E3F6FA" strokeWidth={0.6} />
+          {/* Lite phones and the plan still show the picked colours: water, deck and coping. */}
+          {plan.deck && <rect {...box(plan.deck)} rx={5} fill={resolved?.decking.colour ?? '#EFDDC3'} opacity={0.92} />}
+          <path d={plan.poolPath} fill={resolved?.finish.water ?? '#29B6D8'} stroke={resolved?.coping.colour ?? '#E3F6FA'} strokeWidth={resolved ? 1.4 : 0.6} />
           {plan.infinityEdge && <rect {...box(plan.infinityEdge)} rx={1.2} fill="#8FE6F5" />}
           {plan.steps.map((s, i) => (
             <rect key={i} {...box(s)} rx={0.8} fill={['#B6EEF7', '#8FE0EF', '#6BD2E6'][i]} />
@@ -275,6 +313,16 @@ export function PoolDesigner({ whatsapp }: PoolDesignerProps) {
             ))}
           </div>
         </fieldset>
+        {catalogue && (
+          <MaterialStudio
+            catalogue={catalogue}
+            value={design.materials}
+            onLook={onLook}
+            onSurface={onSurface}
+            previous={previousPick}
+            onCompare={onCompare}
+          />
+        )}
         <label htmlFor={`${uid}-loc`} className="mb-2.5 block font-bold">
           Where is the site?
         </label>
@@ -393,4 +441,10 @@ function Stepper({
       {btn(more, '+', canMore, 0.5)}
     </div>
   )
+}
+
+/** Before any look is picked, fine-tuning one surface starts from the first option of each. */
+function firstOfEach(cat: Catalogue): Look {
+  const first = (l: Layer) => cat.layers[l][0]?.key ?? ''
+  return { key: '', name: '', line: '', dusk: false, finish: first('finish'), waterline: first('waterline'), coping: first('coping'), decking: first('decking'), glow: first('glow') }
 }

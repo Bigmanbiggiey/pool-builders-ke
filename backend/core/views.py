@@ -1,5 +1,6 @@
 import json
 import logging
+from dataclasses import replace
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -11,13 +12,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from . import content
-from .designer import parse_design
+from .designer import MATERIAL_LAYERS, parse_design
 from .jsonld import business_jsonld, faq_jsonld
 from .models import SiteSettings
 
 
 def designer_props(site: SiteSettings) -> dict:
-    return {"whatsapp": site.whatsapp_number, "leadUrl": reverse("leads:create")}
+    # The catalogue rides along in the page's JSON: no extra request when the material studio opens.
+    return {"whatsapp": site.whatsapp_number, "leadUrl": reverse("leads:create"), "materials": content.materials()}
 
 
 def stages_props(stage_list) -> dict:
@@ -54,16 +56,26 @@ def home(request):
 
 def design(request):
     site = SiteSettings.load()
+    props = designer_props(site)
+    shared = parse_design(request.GET)
+    if shared and shared.materials and not _known_picks(shared.materials, props["materials"]):
+        shared = replace(shared, materials=None)  # an old link, or options SPBK has since hidden
     return render(
         request,
         "core/design.html",
         {
-            "designer_props": designer_props(site),
+            "designer_props": props,
             "jsonld": [business_jsonld(site, request)],
             # A shared link: its preview and the no-JS fallback name the same design.
-            "shared": parse_design(request.GET),
+            "shared": shared,
         },
     )
+
+
+def _known_picks(picks, catalogue) -> bool:
+    if not catalogue:
+        return False
+    return all(any(o["key"] == key for o in catalogue["layers"][layer]) for layer, key in zip(MATERIAL_LAYERS, picks))
 
 
 def privacy(request):

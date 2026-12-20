@@ -12,7 +12,7 @@ export function createBloom(renderer: WebGLRenderer, scene: Scene, camera: Camer
   const composer = new EffectComposer(renderer)
   composer.addPass(new RenderPass(scene, camera))
   // Only the brightest highlights (the sun on the water) bloom, and softly.
-  composer.addPass(new UnrealBloomPass(new Vector2(256, 256), 0.25, 0.35, 2.2))
+  composer.addPass(new UnrealBloomPass(new Vector2(256, 256), 0.25, 0.35, 4))
   composer.addPass(new OutputPass())
   return {
     render: () => composer.render(),

@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from areas.models import County
-from catalog.models import PoolType
+from catalog.models import Look, MaterialOption, PoolType
 from core.models import SiteSettings
 from faq.models import FAQ
 from leads.models import Lead
@@ -29,7 +29,7 @@ from . import roles
 from .changelog import log
 from .checklist import hidden_items
 from .forms import (CountyForm, FAQForm, InviteForm, NamedClientForm, PriceFormSet, ProjectBasicsForm,
-                    ProjectPublishForm, SiteDetailsForm, TestimonialForm)
+                    ProjectPublishForm, SiteDetailsForm, TestimonialForm, LookForm, MaterialOptionForm)
 from .images import delete_with_variants, process_upload
 from .models import ChangeLog, Invite
 from .roles import ALL, OWNERS, studio_view
@@ -398,6 +398,37 @@ def client_edit(request, pk=None):
     return _simple_edit(request, NamedClient, NamedClientForm, pk, "studio/simple_form.html", "studio:testimonials", "the client", "name")
 
 
+# --- Material studio (everyone: the catalogue is content, not leads) ---------------------------
+
+@studio_view(*ALL)
+def materials(request):
+    options = list(MaterialOption.objects.all())
+    layers = [(key, label, [o for o in options if o.layer == key]) for key, label in MaterialOption.LAYERS]
+    looks = Look.objects.select_related("finish", "waterline", "coping", "decking", "glow")
+    return render(request, "studio/materials.html", {"layers": layers, "looks": looks})
+
+
+@studio_view(*ALL)
+def material_edit(request, pk=None):
+    obj = get_object_or_404(MaterialOption, pk=pk) if pk else None
+    layer = obj.layer if obj else request.GET.get("layer", "")
+    if layer not in dict(MaterialOption.LAYERS):
+        return redirect("studio:materials")
+    form = MaterialOptionForm(request.POST or None, instance=obj, layer=layer)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        log(request, f"{'Updated' if obj else 'Added'} {saved.get_layer_display().lower()} “{saved.name}”", reverse("studio:materials"))
+        messages.success(request, "Saved. The pool designer shows it now." if saved.active else "Saved. Hidden from the pool designer.")
+        return redirect("studio:materials")
+    noun = dict(MaterialOption.LAYERS)[layer].lower()
+    return render(request, "studio/simple_form.html", {"form": form, "obj": obj, "noun": noun, "list_url": reverse("studio:materials")})
+
+
+@studio_view(*ALL)
+def look_edit(request, pk=None):
+    return _simple_edit(request, Look, LookForm, pk, "studio/simple_form.html", "studio:materials", "the look", "name")
+
+
 @studio_view(*ALL)
 def areas(request):
     q = (request.GET.get("q") or "").strip()
@@ -500,7 +531,8 @@ def more(request):
              ("details", "Site details", "pin", "Contact, NCA number, rating, warranty"),
              ("faq", "FAQ", "faq", "Questions and answers on the website"),
              ("testimonials", "Testimonials & clients", "quote", "Client quotes and “Built for” names"),
-             ("areas", "Areas", "pin", "County pages and “Where we build”")]
+             ("areas", "Areas", "pin", "County pages and “Where we build”"),
+             ("materials", "Materials", "swatch", "Finishes, tiles, coping, decks and looks in the pool designer")]
     if request.studio_role in OWNERS:
         items.append(("team", "Team", "users", "Invite or disable Editors"))
     items.append(("account", "Account", "user", "Password and 2-step login"))

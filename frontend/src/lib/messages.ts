@@ -6,6 +6,8 @@ export interface DesignerChoice {
   dims: string
   extras: string[]
   location: string
+  /** Material studio lines ("Look: Diani", "Finish: …"), from materialLines(). */
+  materials?: string[]
 }
 
 export function designerMessage(c: DesignerChoice): string {
@@ -14,6 +16,7 @@ export function designerMessage(c: DesignerChoice): string {
     `Shape: ${c.shape}`,
     `Size: ${c.size}, about ${c.dims}`,
     `Extras: ${c.extras.length ? c.extras.join(', ') : 'none'}`,
+    ...(c.materials ?? []),
     `Location: ${c.location.trim() || '(not given yet)'}`,
     'Please send me a free quote.',
   ].join('\n')

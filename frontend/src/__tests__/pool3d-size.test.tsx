@@ -108,6 +108,9 @@ describe('Pool3D controls', () => {
       setVisible: () => {},
       tier: () => 'phone',
       photo: async () => null,
+      setMaterials: () => calls.push('materials'),
+      closeUp: () => calls.push('closeUp'),
+      showOff: () => calls.push('showOff'),
       dispose: () => calls.push('dispose'),
     }
     vi.doMock('../lib/pool3d/scene', () => ({ createPoolScene: () => fake }))
@@ -124,7 +127,7 @@ describe('Pool3D controls', () => {
     // Top view matches the plan: no turning.
     expect(screen.queryByRole('button', { name: 'Turn right' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Side cut' }))
-    expect(calls).toEqual(['hour:12.5', 'update', 'turn:20', 'view:top', 'view:cut'])
+    expect(calls).toEqual(['hour:12.5', 'materials', 'update', 'materials', 'turn:20', 'view:top', 'view:cut'])
   })
 
   it('glides to a "Stand here" spot', async () => {

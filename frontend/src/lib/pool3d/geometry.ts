@@ -124,3 +124,33 @@ export function boxOf(pts: readonly Pt[]): Box {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
 }
+
+/** Signed area: positive when the points run anticlockwise (x right, y up). */
+export function signedArea(pts: readonly Pt[]): number {
+  let a = 0
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length]
+    a += p[0] * q[1] - q[0] * p[1]
+  })
+  return a / 2
+}
+
+/** The outline pushed outwards by `d` metres, with mitred corners (capped at 2·d so sharp corners
+ *  don't spike). For the coping round the pool. */
+export function offsetOutline(pts: readonly Pt[], d: number): Pt[] {
+  const s = signedArea(pts) > 0 ? 1 : -1
+  const n = pts.length
+  const normal = (a: Pt, b: Pt): Pt => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1
+    return [(dy / len) * s, (-dx / len) * s]
+  }
+  return pts.map((p, i) => {
+    const n1 = normal(pts[(i - 1 + n) % n], p), n2 = normal(p, pts[(i + 1) % n])
+    let mx = n1[0] + n2[0], my = n1[1] + n2[1]
+    const ml = Math.hypot(mx, my) || 1
+    mx /= ml
+    my /= ml
+    const k = d * Math.min(2, 1 / Math.max(0.2, mx * n1[0] + my * n1[1]))
+    return [p[0] + mx * k, p[1] + my * k] as Pt
+  })
+}
