@@ -1,0 +1,20 @@
+{% comment %}
+"Shell fills with water" (IMPROVEMENTS.md #23): a pool in section, drawn like the plan. The water
+rises as the section scrolls into view (a CSS view timeline in site.css, compositor-only scaleY).
+Without scroll-driven animations, with reduced motion or on "lite" devices it is simply full.
+The rect is clipped to the shell, so its flat surface rises from the deep end first.
+{% endcomment %}
+<figure class="fill-figure mb-9" aria-hidden="true">
+  <svg viewBox="0 0 600 120" preserveAspectRatio="none" class="block h-20 w-full md:h-28">
+    <defs>
+      <clipPath id="fill-shell"><path d="M40 24V70L300 80L460 104H560V24Z"/></clipPath>
+      <linearGradient id="fill-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66D4E8"/><stop offset="1" stop-color="#0F6FB8"/></linearGradient>
+    </defs>
+    <path d="M28 24V80L300 90L456 116H572V24H560V104H460L300 80L40 70V24Z" fill="#DCE6EA"/>
+    <g clip-path="url(#fill-shell)"><rect class="fill-water" x="40" y="30" width="520" height="74" fill="url(#fill-blue)"/></g>
+    <path d="M0 24H600" stroke="#0B1D2C" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <path d="M28 24V80L300 90L456 116H572V24M40 24V70L300 80L460 104H560V24" fill="none" stroke="#0B1D2C" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <path d="M40 30H560" stroke="#29B6D8" stroke-width="1" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <figcaption class="mt-2 flex justify-between font-mono text-xs text-slate"><span>CONCRETE SHELL</span><span class="hidden md:inline">SECTION · NOT TO SCALE</span><span>BLUE WATER</span></figcaption>
+</figure>

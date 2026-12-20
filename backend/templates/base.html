@@ -2,7 +2,8 @@
 <html lang="en-KE">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.classList.add("js")</script>
+{# "lite": data saver, 2G or a low-end phone (2 GB / 2 cores or less) get the still version of every effect, like reduced motion. #}
+<script>(function(d,n){d.classList.add("js");var c=n.connection||{};if(c.saveData||/2g/.test(c.effectiveType||"")||n.deviceMemory<=2||n.hardwareConcurrency<=2)d.classList.add("lite")})(document.documentElement,navigator)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Swimming pool builders in Kenya | {{ site.business_name }}{% endblock %}</title>
 <meta name="description" content="{% block description %}We design, excavate, build and finish swimming pools, infinity pools and jacuzzis in all 47 counties of Kenya. Free quote on WhatsApp {{ site.phone_display }}.{% endblock %}">

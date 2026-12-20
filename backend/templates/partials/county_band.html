@@ -1,0 +1,20 @@
+{% comment %}
+County marquee (IMPROVEMENTS.md #26): every county name, twice, so the band loops without a seam.
+Decorative (aria-hidden); the sentence below says it for screen readers. It moves only with motion
+allowed and not on "lite" devices (site.css), pauses on hover, and the button pauses it for good.
+{% endcomment %}
+{% if county_names %}
+<div class="county-band" data-county-band>
+  <p class="sr-only">We build in all {{ county_names|length }} counties of Kenya.</p>
+  <div class="county-viewport" aria-hidden="true">
+    <div class="county-track">
+      {% for copy in "ab" %}<ul class="county-list">{% for name in county_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endfor %}
+    </div>
+  </div>
+  <button type="button" class="county-pause" aria-pressed="false" data-county-pause>
+    <span class="sr-only">Pause the moving county names</span>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" class="icon-pause"><rect x="3" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" class="icon-play"><path d="M4 2.5v9a.6.6 0 0 0 .9.5l7.2-4.5a.6.6 0 0 0 0-1L4.9 2a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+  </button>
+</div>
+{% endif %}

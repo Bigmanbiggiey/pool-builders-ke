@@ -3,6 +3,8 @@
 {% block description %}{{ project.pool_type.name }} in {{ project.county.name }}{% if project.size_label %}, {{ project.size_label }}{% endif %}{% if project.weeks_on_site %}, built in {{ project.weeks_on_site }} weeks{% endif %} by {{ site.business_name }}.{% endblock %}
 {% block og_image %}{% if project.cover %}<meta property="og:image" content="{{ project.cover.url|absolute_url }}">
 <meta property="og:image:alt" content="{{ project.cover_alt|default:project.title }}">{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block head %}{% if before_after_props or project.cover %}{# Page transition (#25): wait for the photo the card morphs into, not the whole page. #}
+<link rel="expect" href="#project-hero" blocking="render">{% endif %}{% endblock %}
 {% block content %}
 {% include "partials/page_head.html" with heading=project.title crumb="Our pools" %}
 <div class="mx-auto max-w-[1240px] px-5 py-12 md:px-10">
@@ -14,10 +16,10 @@
   </ul>
   {% if before_after_props %}
     {{ before_after_props|json_script:"ba-props" }}
-    <div data-island="ProjectBeforeAfter" data-props="ba-props" class="mb-12">
+    <div id="project-hero" data-island="ProjectBeforeAfter" data-props="ba-props" class="vt-project-photo mb-12">
       <div data-fallback class="grid gap-4 md:grid-cols-2"><img src="{{ before_after_props.before.src }}" alt="{{ before_after_props.before.alt }}" class="w-full rounded-3xl"><img src="{{ before_after_props.after.src }}" alt="{{ before_after_props.after.alt }}" class="w-full rounded-3xl"></div>
     </div>
-  {% elif project.cover %}<img src="{{ project.cover.url }}" alt="{{ project.cover_alt|default:project.title }}" class="mb-12 w-full rounded-3xl">{% endif %}
+  {% elif project.cover %}<img id="project-hero" src="{{ project.cover.url }}" alt="{{ project.cover_alt|default:project.title }}" fetchpriority="high" class="vt-project-photo mb-12 w-full rounded-3xl">{% endif %}
   <div class="flex flex-wrap gap-10">
     <div class="min-w-0 flex-[2_1_480px] text-[17px] leading-relaxed">{{ project.story|linebreaks }}
       {% if project.tiktok_url %}<p><a href="{{ project.tiktok_url }}" class="font-bold">Watch this build on TikTok →</a></p>{% endif %}

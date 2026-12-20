@@ -40,6 +40,11 @@ def featured_counties():
     return list(County.objects.filter(featured=True).order_by("region", "name"))
 
 
+def county_names():
+    """All counties (the seeded 47), for the home page marquee. Coverage of all 47 is a confirmed fact."""
+    return list(County.objects.order_by("name").values_list("name", flat=True))
+
+
 def faqs(home_only=False):
     qs = FAQ.objects.filter(published=True)
     if home_only:
