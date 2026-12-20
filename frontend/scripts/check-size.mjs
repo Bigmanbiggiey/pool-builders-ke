@@ -18,6 +18,9 @@ const BUDGETS = [
   // volume readout and reading shared garden sketches, which the message needs at once. The 3D view,
   // material studio and garden editor are separate chunks. Raised from 9.6 KB in phase H.
   { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 10.5 * KB, after: null },
+  // Phase I: the free-form editor, with the custom-shape code and its outline tools. Loads when
+  // *Draw your own shape* is picked. PLAN-3D.md sets 25 KB.
+  { entry: 'src/islands/ShapeEditor.tsx', label: 'Free-form editor', max: 25 * KB, after: ['src/main.ts', 'src/islands/PoolDesigner.tsx'] },
 ]
 
 /** Chunks reachable through static imports. */

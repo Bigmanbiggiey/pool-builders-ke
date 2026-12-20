@@ -45,12 +45,23 @@ export function spots(m: Pool3DModel, garden?: Garden): Spot[] {
   const centre: [number, number, number] = [m.len / 2, m.wid / 2, -0.5]
   const out: Spot[] = []
   const stepSpan = m.steps.length ? (m.steps[0].y0 + m.steps[0].y1) / 2 : m.wid / 2
-  out.push({
-    id: 'steps',
-    label: m.steps.length ? 'At the steps' : 'At the shallow end',
-    eye: [m.deck ? -0.9 : -0.5, stepSpan, EYE_HEIGHT],
-    look: [m.len * 0.7, m.wid * 0.45, -0.6],
-  })
+  if (m.stepsAt && m.steps.length) {
+    // A custom shape: behind the steps edge, looking in over the steps.
+    const { mid, inward } = m.stepsAt, back = m.deck ? 0.9 : 0.5
+    out.push({
+      id: 'steps',
+      label: 'At the steps',
+      eye: [mid[0] - inward[0] * back, mid[1] - inward[1] * back, EYE_HEIGHT],
+      look: [mid[0] + inward[0] * 4, mid[1] + inward[1] * 4, -0.6],
+    })
+  } else {
+    out.push({
+      id: 'steps',
+      label: m.steps.length ? 'At the steps' : 'At the shallow end',
+      eye: [m.deck ? -0.9 : -0.5, stepSpan, EYE_HEIGHT],
+      look: [m.len * 0.7, m.wid * 0.45, -0.6],
+    })
+  }
   const [first] = loungers(m)
   if (first) {
     out.push({

@@ -5,6 +5,8 @@ measurements on this."""
 
 from dataclasses import dataclass
 
+from .custom_shape import CustomShape, rounded
+
 L_ARM = 0.42
 DROP_FROM, DROP_TO = 0.5, 0.8
 SLICES = 400
@@ -74,8 +76,9 @@ class Metrics:
     litres: int  # to the nearest 100
 
 
-def pool_metrics(shape: str, length: float, width: float, depth: Depth) -> Metrics:
-    pts = outline(shape, length, width)
+def pool_metrics(shape: str, length: float, width: float, depth: Depth, custom: CustomShape | None = None) -> Metrics:
+    # A custom shape's outline as the designer samples it for the readout (16 points per rounded corner).
+    pts = rounded(custom, 16) if custom else outline(shape, length, width)
     dx = length / SLICES
     volume = sum(width_at(pts, (i + 0.5) * dx) * depth_at(depth, (i + 0.5) * dx, length) * dx for i in range(SLICES))
     return Metrics(area(pts), volume, int(round(volume * 1000 / 100)) * 100)

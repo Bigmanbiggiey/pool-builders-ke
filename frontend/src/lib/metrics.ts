@@ -3,7 +3,7 @@
  *  No Three.js here: this ships with the designer. Mirrors backend core/pool_metrics.py. */
 
 import { depthOf, type Design } from './designer'
-import { depthAt, outline, signedArea, type Pt } from './pool3d/geometry'
+import { depthAt, designOutline, signedArea, type Pt } from './shape'
 
 /** Total width of the pool along the line x = c (it may cross the outline more than twice). */
 export function widthAt(pts: readonly Pt[], c: number): number {
@@ -29,7 +29,7 @@ export interface PoolMetrics {
 }
 
 export function poolMetrics(d: Design): PoolMetrics {
-  const pts = outline(d.shape, d.len, d.wid, 32)
+  const pts = designOutline(d, 32)
   const profile = depthOf(d)
   // Slices across the length: width × depth × slice, at each slice's middle.
   const dx = d.len / SLICES

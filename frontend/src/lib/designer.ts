@@ -1,3 +1,5 @@
+import type { CustomShape } from './custom'
+import { customKit, kit } from './customKit'
 import { gardenParam, parseGarden, type Garden } from './garden'
 import { parsePick, pickParam, type MaterialPick } from './materials'
 
@@ -20,6 +22,7 @@ export const SHAPES = {
   'l-shape': 'L-shape',
   freeform: 'Freeform',
   infinity: 'Infinity edge',
+  custom: 'Custom shape',
 } as const
 export type ShapeId = keyof typeof SHAPES
 
@@ -29,6 +32,7 @@ const SHAPE_PHRASE: Record<ShapeId, string> = {
   'l-shape': 'An L-shape',
   freeform: 'A freeform',
   infinity: 'An infinity-edge',
+  custom: 'A custom-shape',
 }
 
 export const EXTRAS = { jacuzzi: 'Jacuzzi', steps: 'Steps', lights: 'Lights', deck: 'Deck' } as const
@@ -95,6 +99,8 @@ export interface Design {
   use?: Use
   /** The garden sketch; absent until the visitor opens it. */
   garden?: Garden
+  /** The free-form editor's shape, when `shape` is 'custom'; len and wid are then its box. */
+  custom?: CustomShape
 }
 
 export const INITIAL: Design = { shape: 'rectangle', len: 8, wid: 4, extras: ['steps', 'deck'] }
@@ -122,7 +128,10 @@ export const sizeLabel = (d: Design): string => {
 
 export const metres = (n: number): string => `${n} m`
 export const dimsText = (d: Pick<Design, 'len' | 'wid'>): string => `${d.len} × ${d.wid} m`
-export const shareTitle = (d: Design): string => `${SHAPE_PHRASE[d.shape]} pool, about ${dimsText(d)}`
+export const isCustom = (d: Design): d is Design & { custom: CustomShape } => d.shape === 'custom' && !!d.custom
+/** "about 8 × 4 m", or for a custom shape "about 46 m², fits in 10 × 6 m". */
+export const aboutText = (d: Design): string => (isCustom(d) ? kit().customText(d.custom) : `about ${dimsText(d)}`)
+export const shareTitle = (d: Design): string => `${SHAPE_PHRASE[d.shape]} pool, ${aboutText(d)}`
 
 const roundHalf = (n: number) => Math.round(n / LIMITS.step) * LIMITS.step
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -148,7 +157,7 @@ export function canStep(d: Design, dim: 'len' | 'wid', delta: number): boolean {
 /* ---------- Share link: ?shape=l-shape&size=family&x=steps,deck (or l=9.5&w=4 for a custom size),
    plus m=finish,waterline,coping,deck,light for the material studio ---------- */
 
-export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w', 'm', 'd', 'u', 'g'] as const
+export const DESIGN_KEYS = ['shape', 'size', 'x', 'l', 'w', 'm', 'd', 'u', 'g', 'c'] as const
 
 /** d=slope-1-1.8 */
 export const depthParam = (d: Depth): string => `${d.mode}-${d.shallow}-${d.deep}`
@@ -163,10 +172,13 @@ export function parseDesign(search: string): { design: Design; shared: boolean }
   const shared = DESIGN_KEYS.some((k) => q.has(k))
   const shapeParam = q.get('shape') ?? ''
   const sizeParam = q.get('size') ?? ''
-  const shape = isShape(shapeParam) ? shapeParam : INITIAL.shape
+  // A custom shape needs its corners (c=…) and custom.ts loaded first; otherwise the default shape.
+  const custom = shapeParam === 'custom' ? customKit()?.parseCustom(q.get('c')) : undefined
+  const shape = isShape(shapeParam) && (shapeParam !== 'custom' || custom) ? shapeParam : INITIAL.shape
   let dims: { len: number; wid: number } = isSize(sizeParam) ? { ...SIZES[sizeParam] } : { len: INITIAL.len, wid: INITIAL.wid }
   const l = Number(q.get('l')), w = Number(q.get('w'))
   if (q.has('l') && q.has('w') && Number.isFinite(l) && Number.isFinite(w) && l > 0 && w > 0) dims = fitDims(l, w)
+  if (custom) dims = kit().boxSize(custom.pts)
   const extras = q.has('x') ? ordered((q.get('x') ?? '').split(',').filter(isExtra)) : INITIAL.extras
   // The picks' keys are checked against the catalogue by the designer, which has it.
   const materials = parsePick(q.get('m'))
@@ -177,6 +189,7 @@ export function parseDesign(search: string): { design: Design; shared: boolean }
     design: {
       shape, len: dims.len, wid: dims.wid, extras,
       ...(materials ? { materials } : {}), ...(depth ? { depth } : {}), ...(use ? { use } : {}), ...(garden ? { garden } : {}),
+      ...(custom ? { custom } : {}),
     },
     shared,
   }
@@ -185,7 +198,7 @@ export function parseDesign(search: string): { design: Design; shared: boolean }
 /** Plain ids and numbers only, so nothing needs escaping and the commas stay readable. */
 export function designQuery(d: Design): string {
   const preset = presetOf(d)
-  const size = preset ? `size=${preset}` : `l=${d.len}&w=${d.wid}`
+  const size = isCustom(d) ? `c=${kit().customParam(d.custom)}` : preset ? `size=${preset}` : `l=${d.len}&w=${d.wid}`
   return [
     `shape=${d.shape}&${size}&x=${d.extras.join(',')}`,
     d.materials ? `&m=${pickParam(d.materials)}` : '',
@@ -232,6 +245,11 @@ export function poolBox(len: number, wid: number): { w: number; h: number } {
   return { w: clamp(len * scale, MIN_W, MAX_W), h: clamp(wid * scale, MIN_H, MAX_H) }
 }
 
+/** The custom shape scaled into the plan's pool box. */
+function customPath(c: CustomShape, len: number, wid: number, x: number, y: number, w: number, h: number): string {
+  return kit().rounded(c).map((p, i) => `${i ? 'L' : 'M'}${(x + (p[0] / len) * w).toFixed(2)} ${(y + (p[1] / wid) * h).toFixed(2)}`).join(' ') + ' Z'
+}
+
 function poolOutline(shape: ShapeId, x: number, y: number, w: number, h: number): string {
   const r = 3
   if (shape === 'l-shape') {
@@ -257,17 +275,19 @@ export function computePlan(d: Design): Plan {
   const x = px(18)
   const y = (88 - h) / 2 - 2
   const jr = px(13) / 2
-  const steps = extras.has('steps') && d.shape !== 'freeform'
+  const steps = extras.has('steps') && d.shape !== 'freeform' && d.shape !== 'custom'
     ? [16, 11, 6].map((up) => ({ x: x + px(3), y: y + h - py(up), w: px(8), h: py(4) }))
     : []
   return {
     x, y, w, h,
-    poolPath: poolOutline(d.shape, x, y, w, h),
+    poolPath: isCustom(d) ? customPath(d.custom, d.len, d.wid, x, y, w, h) : poolOutline(d.shape, x, y, w, h),
     deck: extras.has('deck') ? { x: x - px(6), y: y - py(8), w: w + px(12), h: h + py(16) } : null,
     infinityEdge: d.shape === 'infinity' ? { x: x + w, y, w: px(2.5), h } : null,
     jacuzzi: extras.has('jacuzzi') ? { cx: px(2) + jr, cy: y - py(6) + jr, r: jr } : null,
     steps,
-    lamps: extras.has('lights')
+    lamps: extras.has('lights') && isCustom(d)
+      ? kit().customLamps(d.custom).map((l) => ({ cx: x + (l[0] / d.len) * w, cy: y + (l[1] / d.wid) * h }))
+      : extras.has('lights')
       ? [
           { cx: x + w * 0.25, cy: y + py(5) },
           { cx: x + w * 0.6, cy: y + py(5) },
@@ -292,5 +312,5 @@ export function labelPositions(plan: Plan): { length: { left: number; top: numbe
 export function describePlan(d: Design, view: 'plan' | '3d' = 'plan'): string {
   const extras = d.extras.map((e) => EXTRAS[e])
   const depth = view === '3d' && d.depth ? `, ${depthText(d.depth)} deep` : ''
-  return `${view === '3d' ? '3D view' : 'Plan view'}: ${SHAPES[d.shape]} pool, about ${dimsText(d)}${depth}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
+  return `${view === '3d' ? '3D view' : 'Plan view'}: ${SHAPES[d.shape]} pool, ${aboutText(d)}${depth}${extras.length ? `, with ${extras.join(', ')}` : ''}.`
 }

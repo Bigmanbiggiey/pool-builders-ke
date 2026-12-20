@@ -12,7 +12,12 @@ type Island = ComponentType<object>
 const as = (c: unknown) => c as Island
 
 const loaders: Record<string, () => Promise<Island>> = {
-  PoolDesigner: () => import('./islands/PoolDesigner').then((m) => as(m.PoolDesigner)),
+  // A shared custom shape needs its code before the first draw, or the plan would flash a rectangle.
+  PoolDesigner: () =>
+    Promise.all([
+      import('./islands/PoolDesigner'),
+      /[?&]shape=custom(&|$)/.test(window.location.search) ? import('./lib/customKit').then((k) => k.loadCustom()) : null,
+    ]).then(([m]) => as(m.PoolDesigner)),
   BuildStages: () => import('./islands/BuildStages').then((m) => as(m.BuildStages)),
   MobileCTA: () => import('./islands/MobileCTA').then((m) => as(m.MobileCTA)),
   ProjectPlan: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectPlan)),

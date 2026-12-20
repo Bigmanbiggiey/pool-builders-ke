@@ -15,13 +15,15 @@ export interface DesignerChoice {
   water?: string
   /** "20 × 18 m plot, house, 1 tree, gate, boundary wall" */
   garden?: string
+  /** A custom shape's size line instead of size and dims: "about 46 m², fits in 10 × 6 m". */
+  about?: string
 }
 
 export function designerMessage(c: DesignerChoice): string {
   return [
     c.use === 'hotel' ? 'Hi SPBK! I designed a pool for a hotel or business on your website.' : 'Hi SPBK! I designed a pool on your website.',
     `Shape: ${c.shape}`,
-    `Size: ${c.size}, about ${c.dims}`,
+    c.about ? `Size: ${c.about}` : `Size: ${c.size}, about ${c.dims}`,
     ...(c.depth ? [`Depth: ${c.depth}`] : []),
     ...(c.water ? [`Water: about ${c.water}`] : []),
     `Extras: ${c.extras.length ? c.extras.join(', ') : 'none'}`,

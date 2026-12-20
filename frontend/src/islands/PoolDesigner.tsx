@@ -1,11 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { whatsappHref } from '../kit'
 import {
-  canStep, computePlan, describePlan, designQuery, dimsText, EXTRAS, labelPositions, parseDesign, presetOf,
+  aboutText, canStep, computePlan, describePlan, designQuery, dimsText, EXTRAS, fitDims, isCustom, labelPositions, parseDesign, presetOf,
   shareTitle, SHAPES, sizeLabel, SIZES, stepDims, urlWithDesign, VIEW_H, VIEW_W,
   DEPTH_LIMITS, DEPTH_MODES, depthOf, depthText, fitDepth, USE_START, USES, useOf,
   type Depth, type DepthMode, type Design, type ExtraId, type ShapeId, type SizeId, type Use,
 } from '../lib/designer'
+import type { CustomShape } from '../lib/custom'
+import { kit, loadCustom } from '../lib/customKit'
 import { fitGarden, gardenSummary, startGarden } from '../lib/garden'
 import { litresText, poolMetrics } from '../lib/metrics'
 import { logLead } from '../lib/leads'
@@ -14,6 +16,7 @@ import { supports3D } from '../lib/pool3d/support'
 import type { MaterialStudioProps } from './MaterialStudio'
 import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
 import type { GardenPlotProps } from './GardenPlot'
+import type { ShapeEditorProps } from './ShapeEditor'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -63,9 +66,10 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const look = lookOf(design.materials, catalogue)
   const depth = depthOf(design)
   const use = useOf(design)
-  const metrics = useMemo(() => poolMetrics(design), [design.shape, design.len, design.wid, depth.mode, depth.shallow, depth.deep])
+  const metrics = useMemo(() => poolMetrics(design), [design.shape, design.len, design.wid, design.custom, depth.mode, depth.shallow, depth.deep])
+  const custom = isCustom(design)
   const message = designerMessage({
-    shape: SHAPES[design.shape], size, dims, extras: extraLabels, location,
+    shape: SHAPES[design.shape], size, dims, extras: extraLabels, location, ...(custom ? { about: aboutText(design) } : {}),
     use, depth: depthText(depth), water: litresText(metrics.litres),
     materials: materialLines(resolved, look?.name, design.extras.includes('lights')),
     garden: design.garden ? gardenSummary(design.garden) : undefined,
@@ -80,7 +84,38 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     touched.current = true
     setDesign(next)
   }
-  const setShape = (shape: ShapeId) => update((d) => ({ ...d, shape }))
+  // Custom shape: its editor is its own chunk. It starts from the shape that is showing.
+  const [ShapeTool, setShapeTool] = useState<ComponentType<ShapeEditorProps> | null>(null)
+  const [customStart, setCustomStart] = useState<{ shape: CustomShape; name: string } | null>(null)
+  const loadShapeTool = () => {
+    if (ShapeTool) return Promise.resolve()
+    return Promise.all([import('./ShapeEditor'), import('../lib/outline')]).then(([m, o]) => {
+      setShapeTool(() => m.ShapeEditor)
+      return o
+    })
+  }
+  useEffect(() => {
+    // A shared custom shape: the editor is ready for changes, and Reset goes back to the shared shape.
+    if (custom) void loadShapeTool().then(() => setCustomStart((s) => s ?? { shape: design.custom!, name: 'shared shape' }))
+  }, [])
+  const setShape = (shape: ShapeId) => {
+    if (shape === 'custom') {
+      if (custom) return
+      void Promise.all([import('../lib/outline'), loadCustom(), loadShapeTool()]).then(([o]) => {
+        const start = o.fromDesign(design)
+        setCustomStart({ shape: start, name: SHAPES[design.shape] })
+        update((d) => ({ ...d, shape, custom: start, ...kit().boxSize(start.pts) }))
+      })
+      return
+    }
+    // Leaving a custom shape: back to the 0.5 m grid of the presets.
+    update(({ custom: _c, ...d }) => ({ ...d, shape, ...(d.shape === 'custom' ? fitDims(Math.max(d.len, d.wid), Math.min(d.len, d.wid)) : {}) }))
+  }
+  const setCustom = (c: CustomShape) =>
+    update((d) => {
+      const dims = kit().boxSize(c.pts)
+      return { ...d, custom: c, ...dims, ...(d.garden ? { garden: fitGarden(d.garden, dims.len, dims.wid) } : {}) }
+    })
   const setSize = (id: SizeId) => update((d) => ({ ...d, len: SIZES[id].len, wid: SIZES[id].wid }))
   const toggleExtra = (id: ExtraId) =>
     update((d) => {
@@ -115,7 +150,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     update((d) => {
       const was = USE_START[useOf(d)], to = USE_START[next]
       const dep = depthOf(d)
-      const untouched = d.len === was.len && d.wid === was.wid && dep.mode === was.depth.mode && dep.shallow === was.depth.shallow && dep.deep === was.depth.deep
+      const untouched = d.shape !== 'custom' && d.len === was.len && d.wid === was.wid && dep.mode === was.depth.mode && dep.shallow === was.depth.shallow && dep.deep === was.depth.deep
       const base = { ...d, use: next === 'hotel' ? next : undefined }
       return untouched ? { ...base, len: to.len, wid: to.wid, depth: to.depth } : base
     })
@@ -175,7 +210,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     logLead({
       source: 'designer',
       shape: SHAPES[design.shape],
-      size: `${size} (${dims})`,
+      size: custom ? aboutText(design) : `${size} (${dims})`,
       extras: extraLabels,
       county_text: location.trim().slice(0, 80),
       message_text: message,
@@ -239,7 +274,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
             {status3d === 'failed' ? '3D isn’t available on this phone' : ''}
           </span>
           <span aria-hidden="true" className="hidden text-right sm:inline">
-            SPBK / {SHAPES[design.shape].toUpperCase()} / {size.toUpperCase()}
+            SPBK / {SHAPES[design.shape].toUpperCase()}{custom ? '' : ` / ${size.toUpperCase()}`}
           </span>
         </div>
         {showing3d && Viewer && (
@@ -299,7 +334,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
         <figcaption className="mt-3.5 flex flex-wrap gap-2.5 text-[13px] text-mist">
           <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[design.shape]}</span>
           <span className="rounded-full bg-white/10 px-3 py-1.5" data-size-chip>
-            {size} · about {dims}
+            {custom ? aboutText(design) : `${size} · about ${dims}`}
           </span>
           <span className="rounded-full bg-white/10 px-3 py-1.5">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
           <span className="rounded-full bg-white/10 px-3 py-1.5" data-volume>
@@ -326,13 +361,22 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
           <legend className="mb-2.5 font-bold">Shape</legend>
           <div className="grid grid-cols-2 gap-2.5">
             {Object.entries(SHAPES).map(([id, label]) => (
-              <Choice key={id} type="radio" name={`${uid}-shape`} checked={design.shape === id} onChange={() => setShape(id as ShapeId)}>
-                {label}
+              <Choice key={id} type="radio" name={`${uid}-shape`} checked={design.shape === id} onChange={() => setShape(id as ShapeId)} wide={id === 'custom'}>
+                {id === 'custom' ? <>Draw your own shape <span aria-hidden="true">✎</span></> : label}
               </Choice>
             ))}
           </div>
         </fieldset>
-        <fieldset className="m-0 mb-6 border-0 p-0">
+        {custom && (
+          <section aria-label="Your shape" className="mb-6">
+            {ShapeTool && customStart ? (
+              <ShapeTool value={design.custom!} start={customStart.shape} startName={customStart.name} steps={design.extras.includes('steps')} onChange={setCustom} />
+            ) : (
+              <p className="m-0 text-sm text-slate">Loading the shape editor…</p>
+            )}
+          </section>
+        )}
+        <fieldset className="m-0 mb-6 border-0 p-0" hidden={custom}>
           <legend className="mb-2.5 font-bold">Size</legend>
           <div className="grid grid-cols-3 gap-2.5">
             {Object.entries(SIZES).map(([id, s]) => (
@@ -416,7 +460,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
           {design.garden && GardenEditor ? (
             <GardenEditor
               garden={design.garden}
-              pool={{ shape: design.shape, len: design.len, wid: design.wid }}
+              pool={{ shape: design.shape, len: design.len, wid: design.wid, custom: design.custom }}
               onChange={(g) => update((d) => ({ ...d, garden: fitGarden(g, d.len, d.wid) }))}
               onRemove={() => update(({ garden: _g, ...d }) => d)}
             />
@@ -492,6 +536,7 @@ function Choice({
   checked,
   onChange,
   pill = false,
+  wide = false,
   children,
 }: {
   type: 'radio' | 'checkbox'
@@ -499,11 +544,12 @@ function Choice({
   checked: boolean
   onChange: () => void
   pill?: boolean
+  wide?: boolean
   children: ReactNode
 }) {
   return (
     <label
-      className={`flex min-h-12 cursor-pointer flex-col items-center justify-center border-2 px-4 py-2 text-center font-semibold leading-tight has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-coral ${
+      className={`${wide ? 'col-span-2 ' : ''}flex min-h-12 cursor-pointer flex-col items-center justify-center border-2 px-4 py-2 text-center font-semibold leading-tight has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-coral ${
         pill ? 'rounded-full' : 'rounded-2xl'
       } ${checked ? 'border-water bg-white' : 'border-[#C5D6DD] bg-transparent'}`}
     >

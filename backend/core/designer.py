@@ -9,14 +9,17 @@ import re
 from dataclasses import dataclass
 from math import floor, isfinite
 
+from .custom_shape import CustomShape, area, parse_custom
 from .pool_metrics import Depth, pool_metrics
 
-SHAPES = {"rectangle": "Rectangle", "l-shape": "L-shape", "freeform": "Freeform", "infinity": "Infinity edge"}
-SHAPE_PHRASE = {"rectangle": "A rectangle", "l-shape": "An L-shape", "freeform": "A freeform", "infinity": "An infinity-edge"}
+SHAPES = {"rectangle": "Rectangle", "l-shape": "L-shape", "freeform": "Freeform", "infinity": "Infinity edge",
+          "custom": "Custom shape"}
+SHAPE_PHRASE = {"rectangle": "A rectangle", "l-shape": "An L-shape", "freeform": "A freeform", "infinity": "An infinity-edge",
+                "custom": "A custom-shape"}
 SIZES = {"plunge": ("Plunge", 4.0, 3.0), "family": ("Family", 8.0, 4.0), "large": ("Large", 10.0, 5.0)}
 EXTRAS = {"jacuzzi": "Jacuzzi", "steps": "Steps", "lights": "Lights", "deck": "Deck"}
 LEN_MIN, LEN_MAX, WID_MIN, WID_MAX, STEP = 2.0, 25.0, 2.0, 12.0, 0.5
-KEYS = ("shape", "size", "x", "l", "w", "m", "d", "u", "g")
+KEYS = ("shape", "size", "x", "l", "w", "m", "d", "u", "g", "c")
 DEPTH_MODES = ("same", "slope", "deep")
 DEPTH_MIN, DEPTH_MAX = 0.6, 3.0
 USE_START = {"home": Depth("same", 1.2, 1.2), "hotel": Depth("slope", 1.0, 1.8)}
@@ -55,6 +58,8 @@ class SharedDesign:
     use: str = "home"
     # The garden sketch as its link value (g=…), checked for shape; None without a sketch.
     garden: str | None = None
+    # The free-form editor's shape when shape is "custom"; length and width are then its box.
+    custom: CustomShape | None = None
 
     @property
     def depth_or_start(self) -> Depth:
@@ -69,7 +74,7 @@ class SharedDesign:
 
     @property
     def litres(self) -> int:
-        return pool_metrics(self.shape, self.length, self.width, self.depth_or_start).litres
+        return pool_metrics(self.shape, self.length, self.width, self.depth_or_start, self.custom).litres
 
     @property
     def preset(self) -> str | None:
@@ -84,9 +89,16 @@ class SharedDesign:
         return f"{_num(self.length)} × {_num(self.width)} m"
 
     @property
+    def about(self) -> str:
+        """"about 8 × 4 m", or for a custom shape "about 46 m², fits in 10 × 6 m" (as aboutText)."""
+        if self.custom:
+            return f"about {floor(area(self.custom) + 0.5)} m², fits in {self.dims}"
+        return f"about {self.dims}"
+
+    @property
     def title(self) -> str:
         """"An L-shape pool, about 8 × 4 m" (share previews)."""
-        return f"{SHAPE_PHRASE[self.shape]} pool, about {self.dims}"
+        return f"{SHAPE_PHRASE[self.shape]} pool, {self.about}"
 
     @property
     def extra_labels(self) -> list[str]:
@@ -94,7 +106,8 @@ class SharedDesign:
 
     @property
     def query(self) -> str:
-        size = f"size={self.preset}" if self.preset else f"l={_num(self.length)}&w={_num(self.width)}"
+        size = (f"c={self.custom.param}" if self.custom else f"size={self.preset}" if self.preset
+                else f"l={_num(self.length)}&w={_num(self.width)}")
         picks = f"&m={','.join(self.materials)}" if self.materials else ""
         depth = f"&d={self.depth.mode}-{_num(self.depth.shallow)}-{_num(self.depth.deep)}" if self.depth else ""
         use = "&u=hotel" if self.use == "hotel" else ""
@@ -110,7 +123,7 @@ class SharedDesign:
         return "\n".join([
             first,
             f"Shape: {SHAPES[self.shape]}",
-            f"Size: {self.size_label}, about {self.dims}",
+            f"Size: {self.about}" if self.custom else f"Size: {self.size_label}, about {self.dims}",
             f"Depth: {self.depth_text}",
             f"Water: about {self.litres:,} litres",
             f"Extras: {extras}",
@@ -124,7 +137,9 @@ def parse_design(params) -> SharedDesign | None:
     if not any(k in params for k in KEYS):
         return None
     shape = params.get("shape", "")
-    shape = shape if shape in SHAPES else DEFAULT_SHAPE
+    # A custom shape needs valid corners (c=…); otherwise the default shape.
+    custom = parse_custom(params.get("c", "")) if shape == "custom" else None
+    shape = shape if shape in SHAPES and (shape != "custom" or custom) else DEFAULT_SHAPE
     size = params.get("size", "")
     length, width = (SIZES[size][1], SIZES[size][2]) if size in SIZES else (DEFAULT_LEN, DEFAULT_WID)
     try:
@@ -133,6 +148,8 @@ def parse_design(params) -> SharedDesign | None:
             length, width = _fit(l, w)
     except ValueError:
         pass
+    if custom:
+        length, width = custom.box
     if "x" in params:
         picked = set(params.get("x", "").split(","))
         extras = tuple(e for e in EXTRAS if e in picked)
@@ -142,7 +159,7 @@ def parse_design(params) -> SharedDesign | None:
     materials = picks if len(picks) == len(MATERIAL_LAYERS) and all(_KEY.match(k) for k in picks) else None
     return SharedDesign(shape, length, width, extras, materials, _depth(params.get("d", "")),
                         "hotel" if params.get("u") == "hotel" else "home",
-                        params.get("g") if _GARDEN.match(params.get("g", "")) else None)
+                        params.get("g") if _GARDEN.match(params.get("g", "")) else None, custom)
 
 
 def _depth(value: str) -> Depth | None:

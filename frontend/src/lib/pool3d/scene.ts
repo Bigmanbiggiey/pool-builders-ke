@@ -510,7 +510,7 @@ export function createPoolScene(canvas: HTMLCanvasElement): PoolScene {
       design = next
       const quiet = reducedMotion() || !prev
       // Same shape, new size: the walls slide to the new size instead of jumping.
-      if (!quiet && prev && prev.shape === next.shape && (prev.len !== next.len || prev.wid !== next.wid)) {
+      if (!quiet && prev && prev.shape === next.shape && next.shape !== 'custom' && (prev.len !== next.len || prev.wid !== next.wid)) {
         const from = resizeTween ? { ...prev, ...currentDims(resizeTween, performance.now()) } : prev
         resizeTween = { from, to: next, start: performance.now() }
       } else {
@@ -798,11 +798,15 @@ export function buildPool(
   group.add(floor)
 
   for (const [i, s] of m.steps.entries()) {
-    // Down to the floor under the step's deep edge, so a sloping floor leaves no gap.
-    const bottom = floorAt(s.x1)
+    // Down to the floor under the step's deepest corner, so a sloping floor leaves no gap.
+    const cx = (s.x0 + s.x1) / 2, cy = (s.y0 + s.y1) / 2, a = s.angle ?? 0
+    const reachX = (Math.abs(Math.cos(a)) * (s.x1 - s.x0) + Math.abs(Math.sin(a)) * (s.y1 - s.y0)) / 2
+    const bottom = a ? Math.min(floorAt(cx - reachX), floorAt(cx + reachX)) : floorAt(s.x1)
     const h = s.top - bottom
     const geo = new BoxGeometry(s.x1 - s.x0, h, s.y1 - s.y0)
-    const [x, z] = at((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2)
+    // Pool y is world z, so a turn from x towards y is a negative turn about the world's y axis.
+    if (a) geo.rotateY(-a)
+    const [x, z] = at(cx, cy)
     geo.translate(x, bottom + h / 2, z)
     add(geo, mats.step, `step-${i + 1}`, group, true)
   }

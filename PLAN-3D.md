@@ -139,6 +139,18 @@ For tech-savvy clients. *Custom ✎* is a fifth shape. It starts from the shape 
 | Coping and deck from the custom outline: polygon offset (mitred, rounded on sharp corners), with tests on concave shapes | `geometry.ts` | Vitest: deck never overlaps the pool on L-shapes and U-shapes |
 | The message says "Custom shape, about 46 m², fits in 10 × 6 m". The shape travels in the share link, compactly encoded in the URL, until phase K gives it a saved link | `messages.ts`, `core/designer.py` | Vitest + pytest: encode/decode round trip |
 
+*Built (I):*
+- **Files.** The editor is `islands/ShapeEditor.tsx` with `lib/outline.ts`: 8.6 KB, its own chunk, with a CI limit of 25 KB.
+- **Lazy shape code.** The shape code, `lib/custom.ts` (rounding, rules, link format), also loads only when needed: when *Draw your own shape* is picked, or before the designer mounts when a link has `shape=custom`. That keeps the designer at 10.1 KB.
+- **Light geometry module.** The outline and depth functions moved to `lib/shape.ts`, so the rest of the 3D geometry stays out of the designer.
+- **Share link.** `c=0,0;9,0r1.5;9,6;…;s7` lists the corners, a radius after `r`, and the steps side after `s`.
+- **Server.** `core/custom_shape.py` reads `c=` with the same rules and rounding. Both test suites check the same volumes: 50,300 L for a U-shape and 52,600 L for a rounded L-shape with a deep end.
+- **Steps.** They sit on any side, turned to lie along it: drag the steps marker onto a side, or use the arrow keys.
+- **Differences from the plan:**
+  - The jacuzzi isn't dragged: it stays beside the shallow corner, outside the pool.
+  - The deck stays a rectangle round the shape's box (a patio), not an offset of the outline. It can never overlap the pool, and it holds up on U-shapes.
+  - The phone checks were done by hand in Playwright at 390 px; there's no Playwright suite in CI yet (still parked until the CI Chromium download is approved).
+
 ## J. Material studio (3–4 days)
 
 This should be the most beautiful part of the site.

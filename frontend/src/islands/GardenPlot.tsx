@@ -1,11 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Design } from '../lib/designer'
 import { ITEM_NAMES, ITEM_SIZE, MAX_ITEMS, PLOT, type Garden, type GardenItem, type ItemKind } from '../lib/garden'
-import { outline } from '../lib/pool3d/geometry'
+import { designOutline } from '../lib/shape'
 
 export interface GardenPlotProps {
   garden: Garden
-  pool: Pick<Design, 'shape' | 'len' | 'wid'>
+  pool: Pick<Design, 'shape' | 'len' | 'wid' | 'custom'>
   /** The parent keeps the pool and things on the plot (fitGarden). */
   onChange: (g: Garden) => void
   onRemove: () => void
@@ -71,7 +71,7 @@ export function GardenPlot({ garden: g, pool, onChange, onRemove }: GardenPlotPr
   }
   const resize = (dim: 'w' | 'l', delta: number) => onChange({ ...g, [dim]: g[dim] + delta })
 
-  const poolPath = outline(pool.shape, pool.len, pool.wid).map((p, i) => `${i ? 'L' : 'M'}${(p[0] + g.px).toFixed(2)} ${(p[1] + g.py).toFixed(2)}`).join(' ') + ' Z'
+  const poolPath = designOutline(pool).map((p, i) => `${i ? 'L' : 'M'}${(p[0] + g.px).toFixed(2)} ${(p[1] + g.py).toFixed(2)}`).join(' ') + ' Z'
   const isSel = (t: Target) => !!selected && selected.kind === t.kind && (t.kind === 'pool' || (selected.kind === 'item' && selected.index === t.index))
   const ring = (t: Target) => (isSel(t) ? '#FF6A4D' : 'none')
   const where = (x: number, y: number) => `${Math.round(x * 2) / 2} m from the left, ${Math.round(y * 2) / 2} m from the top`
