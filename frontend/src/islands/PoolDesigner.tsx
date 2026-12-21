@@ -19,6 +19,7 @@ import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
 import type { GardenPlotProps } from './GardenPlot'
 import type { ShapeEditorProps } from './ShapeEditor'
 import type { DesignShareProps } from './DesignShare'
+import type { PeekBarProps } from './PeekBar'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -221,31 +222,18 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   useEffect(() => {
     void import('./DesignShare').then((m) => setShare(() => m.DesignShare))
   }, [])
-  // Photo mode, while the 3D view is up: the saved page and the share picture use it.
-  /* Peek bar: below the wide layout the plan sits above the controls, so once it scrolls away the
-     picks would change a pool nobody can see. Shown while the plan is above the screen and the
-     controls are still on it. */
+  /* Peek bar (PeekBar.tsx, its own chunk): below the wide layout the plan sits above the controls,
+     so once it scrolls away a pick would change a pool nobody can see. The chunk loads on the
+     first scroll; it watches the plan and the controls itself. */
   const figureRef = useRef<HTMLElement>(null)
   const controlsRef = useRef<HTMLDivElement>(null)
-  const [peek, setPeek] = useState(false)
+  const [Peek, setPeek] = useState<ComponentType<PeekBarProps> | null>(null)
   useEffect(() => {
-    const fig = figureRef.current
-    const controls = controlsRef.current
-    if (!fig || !controls || typeof IntersectionObserver === 'undefined') return
-    let figAbove = false
-    let controlsOn = false
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.target === fig) figAbove = !e.isIntersecting && e.boundingClientRect.top < 0
-        else controlsOn = e.isIntersecting
-      }
-      setPeek(figAbove && controlsOn)
-    })
-    io.observe(fig)
-    io.observe(controls)
-    return () => io.disconnect()
+    const load = () => void import('./PeekBar').then((m) => setPeek(() => m.PeekBar))
+    addEventListener('scroll', load, { once: true, passive: true })
+    return () => removeEventListener('scroll', load)
   }, [])
-
+  // Photo mode, while the 3D view is up: the saved page and the share picture use it.
   const photo = useRef<((w: number) => Promise<Blob | null>) | null>(null)
   const take = () => (showing3d ? photo.current : null)
 
@@ -554,15 +542,17 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
         )}
       </div>
       {/* Fixed to the screen: last in the markup, so it never comes first in reading order. */}
-      <PeekBar
-        show={peek}
-        viewBox={peekViewBox(plan)}
+      {Peek && (
+      <Peek
+        figure={figureRef}
+        controls={controlsRef}
+        plan={plan}
         title={custom ? aboutText(design) : `${SHAPES[design.shape]} · ${dims}`}
         detail={`${depthText(depth)} · ${litresText(metrics.litres)}`}
-        onShow={() => figureRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
       >
         {planArt}
-      </PeekBar>
+      </Peek>
+      )}
     </div>
   )
 }
@@ -657,59 +647,6 @@ function DepthCut({ depth, len }: { depth: Depth; len: number }) {
         <path d={`M${x0} 14 L${floor} L${x1} 14 Z`} fill="#BDEFF8" />
         <path d={`M${x0} 6 L${x0} 14 L${floor} L${x1} 14 L${x1} 6`} fill="none" stroke="#0B1D2C" strokeWidth={2} strokeLinejoin="round" />
       </svg>
-    </div>
-  )
-}
-
-/** The peek bar's drawing: the pool, its deck and jacuzzi, cropped close with a small margin. */
-export function peekViewBox(plan: ReturnType<typeof computePlan>): string {
-  const boxes = [{ x: plan.x, y: plan.y, w: plan.w, h: plan.h }]
-  if (plan.deck) boxes.push(plan.deck)
-  if (plan.jacuzzi) {
-    const { cx, cy, r } = plan.jacuzzi
-    boxes.push({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r })
-  }
-  const m = 4
-  const x0 = Math.min(...boxes.map((b) => b.x)) - m
-  const y0 = Math.min(...boxes.map((b) => b.y)) - m
-  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + m
-  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + m
-  return [x0, y0, x1 - x0, y1 - y0].map((n) => n.toFixed(1)).join(' ')
-}
-
-/** A slim bar under the site header (phones and tablets) with the pool as it is now, so every pick
- *  shows. It repeats what the plan says, so screen readers skip it; tapping it scrolls back up. */
-function PeekBar({ show, viewBox, title, detail, onShow, children }: {
-  show: boolean
-  viewBox: string
-  title: string
-  detail: string
-  onShow: () => void
-  children: ReactNode
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      data-peek={show ? 'on' : 'off'}
-      className={`fixed inset-x-0 top-[57px] z-30 px-3 pt-2 transition-[translate,opacity] duration-200 md:top-0 wide:hidden ${
-        show ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-3 opacity-0'
-      }`}
-    >
-      <button
-        type="button"
-        tabIndex={-1}
-        onClick={onShow}
-        className="blueprint-grid-fine mx-auto flex w-full max-w-[560px] cursor-pointer items-center gap-3 rounded-2xl border-0 bg-navy p-2 pr-4 text-left shadow-[0_10px_28px_rgba(11,29,44,.35)]"
-      >
-        <svg viewBox={viewBox} className="h-14 w-24 flex-none" preserveAspectRatio="xMidYMid meet">
-          {children}
-        </svg>
-        <span className="min-w-0 flex-1 leading-snug">
-          <b className="block truncate font-display text-[15px] text-white">{title}</b>
-          <span className="block truncate text-[13px] text-mist">{detail}</span>
-        </span>
-        <span className="flex-none font-mono text-xs text-aqua">PLAN ↑</span>
-      </button>
     </div>
   )
 }
