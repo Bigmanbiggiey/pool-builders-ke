@@ -8,12 +8,12 @@
 	}
 }
 
-www.poolbuilders.co.ke {
+www.{$SITE_DOMAIN:poolbuilders.co.ke} {
 	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
-	redir https://poolbuilders.co.ke{uri} permanent
+	redir https://{$SITE_DOMAIN:poolbuilders.co.ke}{uri} permanent
 }
 
-poolbuilders.co.ke {
+{$SITE_DOMAIN:poolbuilders.co.ke} {
 	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
 	encode zstd gzip
 

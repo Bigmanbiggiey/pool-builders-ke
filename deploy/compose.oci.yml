@@ -1,0 +1,25 @@
+# Overrides for the 1 GB Oracle VM. Use with:
+#   docker compose -f docker-compose.prod.yml -f deploy/compose.oci.yml <cmd>
+services:
+  db:
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20",
+              "-c", "work_mem=4MB", "-c", "maintenance_work_mem=32MB", "-c", "effective_cache_size=256MB"]
+    mem_limit: 192m
+  web:
+    image: ghcr.io/bigmanbiggiey/pool-builders-ke:${TAG:-latest}
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn spbk.wsgi:application --bind 0.0.0.0:8000 --workers 2 --max-requests 500 --max-requests-jitter 50 --access-logfile -"]
+    mem_limit: 320m
+  scheduler:
+    image: ghcr.io/bigmanbiggiey/pool-builders-ke:${TAG:-latest}
+    mem_limit: 128m
+  caddy:
+    mem_limit: 64m
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - ./deploy/certs:/etc/caddy/certs:ro,Z
+  backup:
+    mem_limit: 64m
+    volumes:
+      - ./backups:/backups:Z

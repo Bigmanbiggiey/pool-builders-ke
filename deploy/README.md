@@ -27,6 +27,8 @@
    **WhatsApp** and **Call** (each carries a `source` property).
 7. **Backups.** The `backup` service writes a daily `pg_dump` to `./backups` and keeps 14 days.
    Copy that folder off the server too (e.g. to object storage); a backup on the same disk is not enough.
+   The `media` volume (project photos, saved designs' pictures) and the `private` volume (the builder's
+   survey PDFs and site photos on leads, never served by Caddy) aren't in the dump: back them up too.
 8. **Security headers.** Caddy sends HSTS (one year), `X-Frame-Options: DENY`, `nosniff`, the referrer
    and permissions policies for every response, `/media/` included (`deploy/Caddyfile`). HSTS is set
    **only** there: Django's `SECURE_HSTS_SECONDS` is fixed at 0 so the two can't disagree (an old

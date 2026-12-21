@@ -7,3 +7,13 @@ backend/media
 .env
 .git
 research
+# Local-only files: never in the image (it may be public)
+**/.env*
+backend/private
+backend/*.sqlite3
+backend/dev-credentials.txt
+backend/backups
+backups
+deploy/certs
+.playwright-mcp
+.claude

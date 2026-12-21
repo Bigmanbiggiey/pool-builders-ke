@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=frontend /app/backend/static/dist ./static/dist
 RUN DJANGO_SECRET_KEY=build-only DJANGO_DEBUG=0 DJANGO_VITE_DEV_MODE=0 python manage.py collectstatic --noinput -v0 \
- && mkdir -p /app/media && chown -R spbk /app/media
+ && mkdir -p /app/media /app/private && chown -R spbk /app/media /app/private
 USER spbk
 EXPOSE 8000
 CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn spbk.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"]

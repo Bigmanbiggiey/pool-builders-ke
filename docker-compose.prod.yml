@@ -25,9 +25,12 @@ services:
       DJANGO_DEBUG: "0"
       DJANGO_VITE_DEV_MODE: "0"
       MEDIA_ROOT: /app/media
+      # The builder's lead files (survey PDFs, site photos): a volume Caddy never mounts, so never served.
+      PRIVATE_ROOT: /app/private
       TRUST_CF_CONNECTING_IP: "1"
     volumes:
       - media:/app/media
+      - private:/app/private
     depends_on:
       db:
         condition: service_healthy
@@ -79,4 +82,5 @@ services:
 volumes:
   pgdata:
   media:
+  private:
   caddy_data:
