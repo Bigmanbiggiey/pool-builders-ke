@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   LAYER_HINTS, LAYER_NAMES, LAYERS, lookOf, pickOf, resolve,
   type Catalogue, type Layer, type Look, type MaterialPick,
@@ -14,22 +14,53 @@ export interface MaterialStudioProps {
   /** The picks before the last change, for "Compare". */
   previous?: MaterialPick
   onCompare: () => void
+  /** The designer's Finishes step: one group at a time (Look, Finish, Tile, …), picked from a row
+   *  of chips, so the step stays short and the preview stays in view. */
+  tabbed?: boolean
+  /** Tabbed: the open group, kept by the designer so it survives leaving the step. */
+  group?: Layer | 'look'
+  onGroup?: (group: Layer | 'look') => void
 }
+
+/** Short names for the chips in tabbed mode. */
+const CHIP: Record<Layer | 'look', string> = { look: 'Look', finish: 'Finish', waterline: 'Tile', coping: 'Coping', decking: 'Deck', glow: 'Lights' }
 
 /** "Make it yours": six looks, then one row of swatches per surface. Every row is a radio group
  *  (native radios inside the cards), so it works with a keyboard and a screen reader. */
-export function MaterialStudio({ catalogue, value, onLook, onSurface, previous, onCompare }: MaterialStudioProps) {
+export function MaterialStudio({ catalogue, value, onLook, onSurface, previous, onCompare, tabbed = false, group: kept, onGroup }: MaterialStudioProps) {
   const uid = useId()
   const current = lookOf(value, catalogue)
   const prevLook = lookOf(previous, catalogue)
   const looks = catalogue.looks.filter((l) => resolve(pickOf(l), catalogue))
+  const layers = LAYERS.filter((layer) => catalogue.layers[layer].length > 0)
+  const groups: (Layer | 'look')[] = [...(looks.length > 0 ? (['look'] as const) : []), ...layers]
+  const [own, setOwn] = useState<Layer | 'look'>(groups[0] ?? 'look')
+  const group = kept && groups.includes(kept) ? kept : own
+  const setGroup = (g: Layer | 'look') => (onGroup ? onGroup(g) : setOwn(g))
+  const shows = (g: Layer | 'look') => !tabbed || group === g
 
   return (
     <section aria-labelledby={`${uid}-h`} className="m-0 mb-6" data-material-studio>
       <h3 id={`${uid}-h`} className="m-0 text-xl font-extrabold">Make it yours</h3>
       <p className="mt-1 mb-3 text-sm text-slate">Start from a look, then change any surface. The water changes colour with the finish.</p>
 
-      {looks.length > 0 && (
+      {tabbed && groups.length > 1 && (
+        <div role="group" aria-label="Surface" className="mb-3 flex flex-wrap gap-1.5">
+          {groups.map((g) => (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={group === g}
+              onClick={() => setGroup(g)}
+              className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${group === g ? 'bg-navy text-white' : 'bg-[#E8EEF1] text-ink'}`}
+            >
+              {CHIP[g]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {looks.length > 0 && shows('look') && (
         <fieldset className="m-0 mb-4 border-0 p-0">
           <legend className="mb-2 font-bold">Pick a look</legend>
           <Row>
@@ -60,7 +91,7 @@ export function MaterialStudio({ catalogue, value, onLook, onSurface, previous, 
         </button>
       )}
 
-      {LAYERS.filter((layer) => catalogue.layers[layer].length > 0).map((layer) => (
+      {layers.filter(shows).map((layer) => (
         <fieldset key={layer} className="m-0 mb-3 border-0 p-0" data-layer={layer}>
           <legend className="mb-1.5 flex w-full items-baseline justify-between gap-2">
             <span className="font-bold">{LAYER_NAMES[layer]}</span>

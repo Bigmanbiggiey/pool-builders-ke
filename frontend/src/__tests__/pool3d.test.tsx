@@ -132,6 +132,30 @@ describe('PoolDesigner: Plan / 3D switch', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Plan view/)
   })
 
+  it('follows the step: the plan for shape and size, 3D from extras on', async () => {
+    withWebGL()
+    vi.doMock('../islands/pool3d/Pool3D', () => ({
+      Pool3D: ({ onReady }: { onReady?: () => void }) => {
+        onReady?.()
+        return <canvas aria-hidden="true" data-pool3d />
+      },
+    }))
+    const { PoolDesigner } = await import('../islands/PoolDesigner')
+    const { container } = render(<PoolDesigner whatsapp="254714855296" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Size' }))
+    expect(container.querySelector('[data-pool3d]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Extras' }))
+    await waitFor(() => expect(container.querySelector('[data-pool3d]')).toBeTruthy())
+    // The switch still wins on this step…
+    fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
+    expect(container.querySelector('[data-pool3d]')).toBeNull()
+    // …until the step changes.
+    fireEvent.click(screen.getByRole('button', { name: 'Finishes' }))
+    expect(container.querySelector('[data-pool3d]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Shape' }))
+    expect(container.querySelector('[data-pool3d]')).toBeNull()
+  })
+
   it('falls back to the plan with a quiet note when WebGL fails to start', async () => {
     withWebGL()
     const { PoolDesigner } = await import('../islands/PoolDesigner')
@@ -140,6 +164,6 @@ describe('PoolDesigner: Plan / 3D switch', () => {
     // jsdom has no real WebGL: the renderer throws, the designer goes back to the plan.
     await waitFor(() => expect(container.querySelector('[data-3d-note]')?.textContent).toContain('3D isn’t available on this phone'), { timeout: 15000 })
     expect(screen.queryByRole('button', { name: '3D' })).toBeNull()
-    expect(container.querySelector('svg')?.closest('[hidden]')).toBeNull()
+    expect(container.querySelector('figure svg')?.closest('[hidden]')).toBeNull()
   }, 20000)
 })

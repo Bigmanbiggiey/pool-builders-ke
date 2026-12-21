@@ -24,6 +24,9 @@ export interface Pool3DProps {
   onReady?: () => void
   /** Photo mode for the designer's share picture and saved page: given once the scene runs, null when it stops. */
   onPhoto?: (take: ((width: number) => Promise<Blob | null>) | null) => void
+  /** The designer's preview: camera, turn, time of day and the standing spots fold behind one
+   *  button, so the picture keeps its size beside the steps. Dragging still turns it. */
+  compact?: boolean
 }
 
 const LABEL_PAD = 6
@@ -39,7 +42,7 @@ const hasLights = (d: Design) => d.extras.includes('lights')
 
 /** The 3D view. Its own chunk (with Three.js): the designer loads it with import() after the 3D tap.
  *  The canvas is hidden from screen readers; the figure around it carries the description. */
-export function Pool3D({ design, materials = null, focus, onFail, onReady, onPhoto }: Pool3DProps) {
+export function Pool3D({ design, materials = null, focus, onFail, onReady, onPhoto, compact = false }: Pool3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const labelsRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<PoolScene | null>(null)
@@ -49,6 +52,7 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady, onPho
   failRef.current = onFail
   const shownRef = useRef<Design | null>(null)
   const [view, setView] = useState<CameraView>('corner')
+  const [more, setMore] = useState(false)
   const [spot, setSpot] = useState<Spot['id'] | 'edge' | null>(null)
   const materialsRef = useRef(materials)
   materialsRef.current = materials
@@ -261,6 +265,19 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady, onPho
         </div>
       )}
 
+      {compact && (
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={() => setMore((m) => !m)}
+          className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl border-[1.5px] border-white/20 px-3 text-[13px] font-semibold text-mist"
+        >
+          View options: camera, time of day
+          <span aria-hidden="true">{more ? '▴' : '▾'}</span>
+        </button>
+      )}
+      {(!compact || more) && (
+        <>
       <div role="group" aria-label="Camera" className="mt-3 grid grid-cols-4 gap-1.5">
         {VIEWS.map((v) => (
           <button
@@ -318,6 +335,8 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady, onPho
           </button>
         ))}
       </div>
+        </>
+      )}
     </div>
   )
 }

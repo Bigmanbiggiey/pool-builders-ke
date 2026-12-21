@@ -7,6 +7,7 @@ import { designerMessage } from '../lib/messages'
 import { localPhone, sharePicture } from '../lib/pool3d/snapshot'
 import { bindPrint } from '../lib/print'
 import { PoolDesigner } from '../islands/PoolDesigner'
+import { sendLink, toStep } from './designer-steps'
 
 const plausible = vi.fn()
 beforeEach(() => {
@@ -70,7 +71,7 @@ describe('designer: one event per action', () => {
     const beacon = vi.fn((_url: string, _b: Blob) => true)
     Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
-    const send = screen.getByRole('link', { name: 'Send my design on WhatsApp' })
+    const send = sendLink()
     const code = /My%20design%3A%20.*?%2Fd%2F([A-Za-z0-9]{12})%2F/.exec(send.getAttribute('href') ?? '')?.[1]
     expect(code).toBeTruthy()
     fireEvent.click(send)
@@ -92,8 +93,9 @@ describe('designer: one event per action', () => {
 
   it('a new design gets a new code', () => {
     render(<PoolDesigner whatsapp="254714855296" />)
-    const href = () => screen.getByRole('link', { name: 'Send my design on WhatsApp' }).getAttribute('href')
+    const href = () => sendLink().getAttribute('href')
     const before = href()
+    toStep('Shape')
     fireEvent.click(screen.getByLabelText('Infinity edge'))
     expect(href()).not.toBe(before)
   })
