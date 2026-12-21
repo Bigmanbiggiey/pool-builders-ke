@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Design } from '../../lib/designer'
 import type { ResolvedMaterials } from '../../lib/materials'
 import { TURNS, VIEWS, type CameraView } from '../../lib/pool3d/camera'
+import { track } from '../../lib/leads'
 import { createPoolScene, type Label, type PoolScene, type Spot } from '../../lib/pool3d/scene'
 import { nearestTime, TIMES } from '../../lib/pool3d/sky'
 
@@ -21,6 +22,8 @@ export interface Pool3DProps {
   onFail: () => void
   /** The first picture is drawn. */
   onReady?: () => void
+  /** Photo mode for the designer's share picture and saved page: given once the scene runs, null when it stops. */
+  onPhoto?: (take: ((width: number) => Promise<Blob | null>) | null) => void
 }
 
 const LABEL_PAD = 6
@@ -36,7 +39,7 @@ const hasLights = (d: Design) => d.extras.includes('lights')
 
 /** The 3D view. Its own chunk (with Three.js): the designer loads it with import() after the 3D tap.
  *  The canvas is hidden from screen readers; the figure around it carries the description. */
-export function Pool3D({ design, materials = null, focus, onFail, onReady }: Pool3DProps) {
+export function Pool3D({ design, materials = null, focus, onFail, onReady, onPhoto }: Pool3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const labelsRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<PoolScene | null>(null)
@@ -75,6 +78,7 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady }: Poo
     shownRef.current = designRef.current
     setSpotList(scene.spots())
     onReady?.()
+    onPhoto?.((w) => scene.photo(w))
 
     const ro = new ResizeObserver(() => scene.resize(canvas.clientWidth, canvas.clientHeight))
     ro.observe(canvas)
@@ -99,6 +103,7 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady }: Poo
       ro.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
       sceneRef.current = null
+      onPhoto?.(null)
       scene.dispose()
     }
     // Mount once; design changes go through the effect below.
@@ -171,11 +176,13 @@ export function Pool3D({ design, materials = null, focus, onFail, onReady }: Poo
   }, [])
 
   const pickView = (v: CameraView) => {
+    track('3D view', { view: v })
     setView(v)
     setSpot(null)
     sceneRef.current?.setView(v)
   }
   const pickSpot = (id: Spot['id']) => {
+    track('3D view', { view: `spot:${id}` })
     setSpot(id)
     sceneRef.current?.goTo(id)
   }

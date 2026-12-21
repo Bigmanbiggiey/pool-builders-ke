@@ -7,7 +7,7 @@ from .models import Lead
 
 EXPORT_FIELDS = [
     "created_at", "source", "status", "pool_type", "shape", "size", "extras",
-    "county_text", "page_url", "utm_source", "utm_medium", "utm_campaign", "notes",
+    "county_text", "page_url", "utm_source", "utm_medium", "utm_campaign", "notes", "design_code",
 ]
 
 

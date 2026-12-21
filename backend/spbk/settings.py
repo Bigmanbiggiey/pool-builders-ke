@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "areas",
     "faq",
     "leads",
+    "designs",
     "studio",
     "django_otp",
     "django_otp.plugins.otp_totp",
@@ -171,7 +172,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-    "DEFAULT_THROTTLE_RATES": {"leads": "20/hour"},
+    "DEFAULT_THROTTLE_RATES": {"leads": "20/hour", "designs": "60/hour"},
     # Behind Cloudflare + Caddy: one proxy hop adds X-Forwarded-For.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }

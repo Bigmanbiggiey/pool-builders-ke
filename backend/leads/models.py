@@ -39,12 +39,21 @@ class Lead(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     contacted_at = models.DateTimeField(null=True, blank=True)
     updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    # The saved design the message links to (/d/<code>/). A code, not a key: the lead and the design
+    # are sent side by side from the visitor's browser and can arrive in either order.
+    design_code = models.CharField(max_length=12, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
         return f"{self.get_source_display()} · {self.created_at:%d %b %Y %H:%M}"
+
+    @property
+    def design(self):
+        from designs.models import PoolDesign
+
+        return PoolDesign.objects.filter(code=self.design_code).first() if self.design_code else None
 
     @property
     def headline(self) -> str:

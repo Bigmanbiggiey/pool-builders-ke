@@ -2,6 +2,7 @@ import './styles/site.css'
 import type { ComponentType } from 'react'
 import { bindLeadLinks, rememberUtm } from './lib/leads'
 import { bindCountyBand, bindProjectMorph } from './lib/moments'
+import { bindPrint } from './lib/print'
 import { bindStudioHelpers } from './lib/studio'
 
 /**
@@ -74,4 +75,5 @@ bindStudioHelpers()
 bindMenu()
 bindCountyBand()
 bindProjectMorph()
+bindPrint()
 void mountIslands()

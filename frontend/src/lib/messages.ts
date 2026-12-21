@@ -17,6 +17,8 @@ export interface DesignerChoice {
   garden?: string
   /** A custom shape's size line instead of size and dims: "about 46 m², fits in 10 × 6 m". */
   about?: string
+  /** The saved design's page, https://…/d/<code>/ */
+  link?: string
 }
 
 export function designerMessage(c: DesignerChoice): string {
@@ -30,6 +32,7 @@ export function designerMessage(c: DesignerChoice): string {
     ...(c.materials ?? []),
     ...(c.garden ? [`Garden sketch: ${c.garden}`] : []),
     `Location: ${c.location.trim() || '(not given yet)'}`,
+    ...(c.link ? [`My design: ${c.link}`] : []),
     'Please send me a free quote.',
   ].join('\n')
 }

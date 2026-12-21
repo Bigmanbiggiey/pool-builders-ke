@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Saving your design | {{ site.business_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex"><meta http-equiv="refresh" content="1;url={{ next }}">{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-[640px] px-5 py-24 text-center">
+  <p class="eyebrow">One moment</p>
+  <h1 class="mt-2 text-3xl font-extrabold">Saving your design…</h1>
+  <p class="text-slate">This page opens by itself in a second. If it doesn’t, <a href="{{ next }}">try again</a>.</p>
+</section>
+{% endblock %}

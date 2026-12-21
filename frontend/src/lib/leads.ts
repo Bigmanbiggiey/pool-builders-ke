@@ -13,6 +13,17 @@ export interface LeadPayload {
   message_text?: string
   /** defaults to the current path; the designer adds `?shared=1` when opened from a shared link */
   page_url?: string
+  /** The saved design the message links to (/d/<code>/). */
+  design_code?: string
+  /** For Plausible only (not stored): was the 3D view showing when they sent it? */
+  view?: 'plan' | '3d'
+}
+
+/** Plausible events (no personal data, ever). */
+export type TrackEvent = '3D opened' | '3D view' | 'Look picked' | 'Custom shape' | 'Design saved' | 'PDF' | '3D picture shared'
+
+export function track(event: TrackEvent, props?: Record<string, string>): void {
+  window.plausible?.(event, props ? { props } : undefined)
 }
 
 declare global {
@@ -63,7 +74,7 @@ export function storedUtm(storage: Pick<Storage, 'getItem'> = sessionStorage): R
   }
 }
 
-export function buildLeadBody(lead: LeadPayload, location: Pick<Location, 'pathname' | 'search'>): string {
+export function buildLeadBody({ view: _view, ...lead }: LeadPayload, location: Pick<Location, 'pathname' | 'search'>): string {
   const page_url = (lead.page_url ?? location.pathname).slice(0, 300)
   const fromUrl = utmParams(location.search)
   const utm = Object.keys(fromUrl).length ? fromUrl : storedUtm()
@@ -82,7 +93,9 @@ export function logLead(lead: LeadPayload, url: string = LEAD_URL): void {
   } catch {
     // Logging must never stop the visitor reaching WhatsApp.
   }
-  window.plausible?.('WhatsApp', { props: { source: lead.source, ...(lead.pool_type ? { pool_type: lead.pool_type } : {}) } })
+  window.plausible?.('WhatsApp', {
+    props: { source: lead.source, ...(lead.pool_type ? { pool_type: lead.pool_type } : {}), ...(lead.view ? { view: lead.view } : {}) },
+  })
 }
 
 /** Plain links in the Django templates opt in with data-lead="<source>" (+ optional data-lead-pool). */

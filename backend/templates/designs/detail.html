@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load spbk humanize %}
+{% block title %}{{ shared.title }} | {{ site.business_name }}{% endblock %}
+{% block description %}A pool designed on the SPBK pool designer: {{ shared.title }}. Open it, change it, or send it to SPBK on WhatsApp for a free quote.{% endblock %}
+{% block og_title %}{{ shared.title }}{% endblock %}
+{% block og_description %}{{ spec.shared.depth_text }}, about {{ spec.litres|intcomma }} litres of water. Designed on the SPBK pool designer.{% endblock %}
+{% block og_url %}{{ page_url }}{% endblock %}
+{% block og_image %}{% if design.picture %}<meta property="og:image" content="{{ SITE_URL }}{{ design.picture.url }}">
+<meta property="og:image:alt" content="{{ shared.title }}, in 3D.">{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% if auto_print %}<meta name="spbk-print" content="1">{% endif %}{% endblock %}
+{% block content %}
+<article class="mx-auto max-w-[960px] px-5 pt-10 pb-20 md:px-10 print:max-w-none print:p-0" data-design-page>
+  {# Printed sheet's header: the wordmark and how to reach SPBK. On screen the site header does this. #}
+  <div class="mb-6 hidden items-end justify-between border-b-2 border-navy pb-3 print:flex">
+    <p class="m-0 font-display text-[22px] leading-none font-extrabold">Swimming Pool Builders Kenya</p>
+    <p class="m-0 text-right text-sm">WhatsApp {{ site.phone_display }}</p>
+  </div>
+  <p class="eyebrow">Saved design</p>
+  <h1 class="mt-2 mb-6 text-[34px] leading-[1.06] font-extrabold tracking-tight md:text-[46px] print:text-[28px]">{{ shared.title }}</h1>
+
+  <div class="grid gap-6 md:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
+    <figure class="m-0 flex flex-col gap-4">
+      {% if design.picture %}<img src="{{ design.picture.url }}" alt="{{ shared.title }}, in 3D." width="1200" class="block h-auto w-full rounded-[22px] print:rounded-lg">{% endif %}
+      <div class="rounded-[22px] bg-navy p-5 print:rounded-lg">
+        <svg viewBox="{{ plan.box }}" role="img" aria-label="Plan: {{ shared.title }}." class="block h-auto max-h-[300px] w-full">
+          <path d="{{ plan.path }}" fill="#29B6D8" stroke="#E3F6FA" stroke-width="0.08" stroke-linejoin="round"/>
+        </svg>
+        <p class="m-0 mt-2 text-center font-mono text-xs text-aqua">PLAN · {{ plan.length }} M LONG · {{ plan.width }} M WIDE</p>
+      </div>
+      <figcaption class="font-mono text-[11px] text-slate">ILLUSTRATION · YOUR POOL IS DESIGNED WITH YOU</figcaption>
+    </figure>
+
+    <div>
+      <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 rounded-[22px] border border-rule bg-white p-5 text-[15px] print:rounded-lg print:p-3 print:text-[13px]">
+        {% for label, value in spec.rows %}<dt class="text-slate">{{ label }}</dt><dd class="m-0 font-semibold">{{ value }}</dd>{% endfor %}
+        {% for label, value in spec.materials %}<dt class="text-slate">{{ label }}</dt><dd class="m-0 font-semibold">{{ value }}</dd>{% endfor %}
+      </dl>
+      <div class="mt-5 flex flex-col gap-2.5 print:hidden">
+        <a href="{% wa message %}" data-lead="designer" target="_blank" rel="noopener" class="btn btn-coral w-full text-lg">Send this design on WhatsApp</a>
+        <a href="{{ designer_url }}" class="btn btn-white w-full border-2 border-[#C5D6DD] text-[15px] font-semibold">Open in the designer</a>
+        <button type="button" data-print class="btn btn-white w-full cursor-pointer border-2 border-[#C5D6DD] text-[15px] font-semibold">Download PDF</button>
+      </div>
+      <p class="m-0 mt-5 text-sm leading-normal text-slate print:mt-3 print:text-xs">Water and surface are worked out from the shape and depth you drew. SPBK confirms every measurement at the site visit, with a free quote.</p>
+      <p class="m-0 mt-2 hidden text-xs break-all print:block">This design: {{ page_url }}</p>
+    </div>
+  </div>
+</article>
+{% endblock %}
+{% block mobile_cta %}{% endblock %}

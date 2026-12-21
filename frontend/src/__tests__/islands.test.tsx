@@ -144,16 +144,17 @@ describe('PoolDesigner share link', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
     fireEvent.click(screen.getByLabelText('Infinity edge'))
-    fireEvent.click(screen.getByRole('button', { name: 'Share this design' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Share this design' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Link copied'))
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/design/?shape=infinity&size=family&x=steps,deck`)
+    // The saved page's link (phase K), not the long designer link.
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${window.location.origin}/d/[A-Za-z0-9]{12}/$`)))
   })
 
   it('uses the share sheet when there is one', async () => {
     const share = vi.fn((_data: ShareData) => Promise.resolve())
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Share this design' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Share this design' }))
     await waitFor(() => expect(share).toHaveBeenCalled())
     expect(share.mock.calls[0][0]).toMatchObject({ text: 'A rectangle pool, about 8 × 4 m. Designed on the SPBK website.' })
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })

@@ -14,6 +14,7 @@ urlpatterns = [
     path("robots.txt", robots_txt),
     path("csp-report/", csp_report, name="csp_report"),
     path("", include("leads.urls")),
+    path("", include("designs.urls")),
     path("", include("catalog.urls")),
     path("", include("portfolio.urls")),
     path("", include("areas.urls")),

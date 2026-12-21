@@ -4,6 +4,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from designs.models import CODE
+
 from .models import Lead
 
 
@@ -18,9 +20,14 @@ class LeadSerializer(serializers.ModelSerializer):
         model = Lead
         fields = [
             "source", "pool_type", "shape", "size", "extras", "county_text", "page_url",
-            "message_text", "utm_source", "utm_medium", "utm_campaign", "website",
+            "message_text", "utm_source", "utm_medium", "utm_campaign", "website", "design_code",
         ]
-        extra_kwargs = {"message_text": {"max_length": 1000}}
+        extra_kwargs = {"message_text": {"max_length": 1000}, "design_code": {"max_length": 12}}
+
+    def validate_design_code(self, value):
+        if value and not CODE.match(value):
+            raise serializers.ValidationError("12 letters and digits.")
+        return value
 
     def validate(self, attrs):
         attrs.pop("website", None)

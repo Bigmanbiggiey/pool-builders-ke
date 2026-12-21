@@ -117,6 +117,11 @@ class SharedDesign:
     @property
     def message(self) -> str:
         """The WhatsApp text, as designerMessage() writes it (no location yet)."""
+        return self.message_with()
+
+    def message_with(self, materials: list[str] | tuple = (), garden: str | None = None, link: str | None = None) -> str:
+        """With the material lines, the garden sketch line and the design page's link, where known
+        (designs/spec.py works them out from the catalogue)."""
         extras = ", ".join(self.extra_labels) or "none"
         first = ("Hi SPBK! I designed a pool for a hotel or business on your website." if self.use == "hotel"
                  else "Hi SPBK! I designed a pool on your website.")
@@ -127,7 +132,10 @@ class SharedDesign:
             f"Depth: {self.depth_text}",
             f"Water: about {self.litres:,} litres",
             f"Extras: {extras}",
+            *materials,
+            *([f"Garden sketch: {garden}"] if garden else []),
             "Location: (not given yet)",
+            *([f"My design: {link}"] if link else []),
             "Please send me a free quote.",
         ])
 

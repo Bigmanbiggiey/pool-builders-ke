@@ -393,3 +393,13 @@ html.js .island-reserve:not([data-mounted]):not([data-failed]) {
 html.lite::view-transition-group(*),
 html.lite::view-transition-old(*),
 html.lite::view-transition-new(*) { animation: none; }
+
+/* Saved design page (/d/<code>/) as an A4 spec sheet: Download PDF is the browser's own
+   "Save as PDF", so no PDF library ships. Only the sheet prints: no site header, footer or bars. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff; }
+  .site-header, body > footer, [data-island="MobileCTA"], #toasts, .skip-link { display: none !important; }
+  [data-design-page] img, [data-design-page] svg { break-inside: avoid; }
+  [data-design-page] .bg-navy { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

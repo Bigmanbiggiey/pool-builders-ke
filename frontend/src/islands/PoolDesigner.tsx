@@ -10,13 +10,15 @@ import type { CustomShape } from '../lib/custom'
 import { kit, loadCustom } from '../lib/customKit'
 import { fitGarden, gardenSummary, startGarden } from '../lib/garden'
 import { litresText, poolMetrics } from '../lib/metrics'
-import { logLead } from '../lib/leads'
+import { designPath, newCode } from '../lib/designCode'
+import { logLead, track } from '../lib/leads'
 import { lookOf, materialLines, pickOf, resolve, validPick, type Catalogue, type Layer, type Look, type MaterialPick } from '../lib/materials'
 import { supports3D } from '../lib/pool3d/support'
 import type { MaterialStudioProps } from './MaterialStudio'
 import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
 import type { GardenPlotProps } from './GardenPlot'
 import type { ShapeEditorProps } from './ShapeEditor'
+import type { DesignShareProps } from './DesignShare'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -48,8 +50,6 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const [focus, setFocus] = useState<Pool3DFocus | undefined>(undefined)
   const [location, setLocation] = useState('')
   const [readout, setReadout] = useState('')
-  const [shareNote, setShareNote] = useState('')
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const touched = useRef(false)
   const uid = useId()
   // 3D: only offered where it can run (WebGL, not a "lite" phone). The code loads on the first tap.
@@ -68,7 +68,12 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const use = useOf(design)
   const metrics = useMemo(() => poolMetrics(design), [design.shape, design.len, design.wid, design.custom, depth.mode, depth.shallow, depth.deep])
   const custom = isCustom(design)
+  // The saved page's code: a new one whenever the design changes, so a link always shows what was sent.
+  const query = designQuery(design)
+  const code = useMemo(() => newCode(), [query])
+  const link = `${window.location.origin}${designPath(code)}`
   const message = designerMessage({
+    link,
     shape: SHAPES[design.shape], size, dims, extras: extraLabels, location, ...(custom ? { about: aboutText(design) } : {}),
     use, depth: depthText(depth), water: litresText(metrics.litres),
     materials: materialLines(resolved, look?.name, design.extras.includes('lights')),
@@ -101,6 +106,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const setShape = (shape: ShapeId) => {
     if (shape === 'custom') {
       if (custom) return
+      track('Custom shape')
       void Promise.all([import('../lib/outline'), loadCustom(), loadShapeTool()]).then(([o]) => {
         const start = o.fromDesign(design)
         setCustomStart({ shape: start, name: SHAPES[design.shape] })
@@ -131,7 +137,10 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     setFocus(f)
   }
   const n = () => (focus?.n ?? 0) + 1
-  const onLook = (l: Look) => pickMaterials(pickOf(l), { n: n(), kind: 'look', dusk: l.dusk })
+  const onLook = (l: Look) => {
+    track('Look picked', { look: l.name })
+    pickMaterials(pickOf(l), { n: n(), kind: 'look', dusk: l.dusk })
+  }
   const onSurface = (layer: Layer, key: string) => {
     const base = design.materials ?? pickOf(catalogue!.looks[0] ?? firstOfEach(catalogue!))
     // Tile and coping are at the water's edge: the 3D view swoops in to show them.
@@ -193,6 +202,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   }
 
   const show3d = () => {
+    if (view !== '3d') track('3D opened')
     setView('3d')
     if (Viewer || status3d === 'loading') return
     setStatus3d('loading')
@@ -206,9 +216,22 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   }
   const showing3d = view === '3d' && !!Viewer && status3d !== 'failed'
 
-  const onSend = () =>
+  // Saving and sharing: their own chunk, fetched right after mount (ready long before anyone taps).
+  const [Share, setShare] = useState<ComponentType<DesignShareProps> | null>(null)
+  useEffect(() => {
+    void import('./DesignShare').then((m) => setShare(() => m.DesignShare))
+  }, [])
+  // Photo mode, while the 3D view is up: the saved page and the share picture use it.
+  const photo = useRef<((w: number) => Promise<Blob | null>) | null>(null)
+  const take = () => (showing3d ? photo.current : null)
+
+  const onSend = () => {
+    const shot = take()
+    void import('../lib/designs').then((m) => m.saveFor('whatsapp', code, query, shot))
     logLead({
       source: 'designer',
+      design_code: code,
+      view: showing3d ? '3d' : 'plan',
       shape: SHAPES[design.shape],
       size: custom ? aboutText(design) : `${size} (${dims})`,
       extras: extraLabels,
@@ -216,29 +239,6 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
       message_text: message,
       ...(shared ? { page_url: `${window.location.pathname}?shared=1` } : {}),
     })
-
-  const note = (text: string, keep = false) => {
-    clearTimeout(noteTimer.current)
-    setShareNote(text)
-    if (!keep) noteTimer.current = setTimeout(() => setShareNote(''), 4000)
-  }
-  const onShare = async () => {
-    const url = `${window.location.origin}/design/?${designQuery(design)}`
-    const data = { title: 'My pool design', text: `${shareTitle(design)}. Designed on the SPBK website.`, url }
-    if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(data))) {
-      try {
-        await navigator.share(data)
-        return
-      } catch (err) {
-        if ((err as DOMException)?.name === 'AbortError') return // the visitor closed the share sheet
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      note('Link copied')
-    } catch {
-      note(`Couldn’t copy. Your link: ${url}`, true)
-    }
   }
 
   const { x, y, w, h } = plan
@@ -279,7 +279,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
         </div>
         {showing3d && Viewer && (
           <div role="img" aria-label={describePlan(design, '3d')}>
-            <Viewer design={design} materials={resolved} focus={focus} onFail={fail3d} onReady={() => setStatus3d('ready')} />
+            <Viewer design={design} materials={resolved} focus={focus} onFail={fail3d} onReady={() => setStatus3d('ready')} onPhoto={(t) => (photo.current = t)} />
           </div>
         )}
         <div className="relative" hidden={showing3d}>
@@ -516,15 +516,11 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
         >
           Not sure? Send us a photo of your garden
         </a>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <button type="button" onClick={() => void onShare()} className="btn min-h-11 px-3 text-[15px] font-semibold text-pool underline-offset-4 hover:underline">
-            Share this design
-          </button>
-          {/* The feedback is its own live region, outside the button, so it is announced. */}
-          <span role="status" className="text-sm break-all text-slate">
-            {shareNote}
-          </span>
-        </div>
+        {Share ? (
+          <Share code={code} query={query} link={link} title={shareTitle(design)} detail={`${depthText(depth)} · about ${litresText(metrics.litres)}`} whatsapp={whatsapp} take={take} />
+        ) : (
+          <div className="mt-2.5 min-h-11" />
+        )}
       </div>
     </div>
   )

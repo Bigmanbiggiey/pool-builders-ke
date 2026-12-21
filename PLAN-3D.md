@@ -199,6 +199,16 @@ This should be the most beautiful part of the site.
 | WhatsApp message carries the design link; the lead is linked to the design | `messages.ts`, `leads/` | pytest |
 | Plausible events: `3D opened`, `3D view`, `Look picked`, `Custom shape`, `Design saved`, `PDF`, `3D picture shared`; the `WhatsApp` event gets `view` | `lib/leads.ts` | Vitest: one event per action |
 
+*Built (K):*
+- **Codes made in the browser.** WhatsApp and the share sheet must open straight from the tap, so the browser makes the 12-character code (`lib/designCode.ts`). The message shows `My design: …/d/<code>/` live, and the design is saved under that code when WhatsApp, Share or Save as PDF is tapped. A changed design gets a new code.
+- **Saving.** WhatsApp saves with a beacon (no picture). Share and PDF save with the 3D picture when the 3D view is showing.
+- **Server.** The app is `designs` (not `designer/`: `core/designer.py` already reads links). It stores the canonical link query, checked by `parse_design`, and refuses a code that already holds another design. The origin check is new: Origin or Referer must name this host.
+- **The page waits.** A page opened before its save lands shows "Saving your design…" for up to 6 one-second tries, then 404s. Unknown codes are 404.
+- **Lead link.** Leads carry `design_code` rather than a key, because the lead and the design arrive side by side. Studio's lead page has *Open their saved design*.
+- **Size.** The share row (Share, Save as PDF, Share a 3D picture) is its own chunk, `islands/DesignShare.tsx`, fetched after mount. The designer stays at 10.3 KB.
+- **Server message.** It now includes the material lines, the garden line and the design link.
+- **Not yet:** link-preview checks on staging (WhatsApp's own preview fetch) and print checks on a real Android phone.
+
 ## L. Builder view in Studio (2–3 days)
 
 On the lead page, for Owners (leads stay Owner-only, as in `PLAN-ADMIN.md`).
