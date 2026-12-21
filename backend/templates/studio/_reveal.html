@@ -1,0 +1,7 @@
+{% comment %}Show/hide button for a password field, placed inside a `relative` wrapper with the input.
+`target` = the input's id. `tone` = "dark" on navy pages (sign-in), otherwise light.
+Shown by JS (studio.ts); without JS the field stays a plain password field.{% endcomment %}
+<button type="button" data-reveal="{{ target }}" aria-label="Show password" aria-pressed="false" hidden class="group absolute inset-y-0 right-1 my-auto flex size-11 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent {% if tone == 'dark' %}text-mist hover:text-white focus-visible:outline-aqua{% else %}text-slate hover:text-ink focus-visible:outline-coral{% endif %} focus-visible:outline-2">
+  <span class="group-aria-pressed:hidden">{% include "studio/_icon.html" with name="eye" size=22 %}</span>
+  <span class="hidden group-aria-pressed:inline">{% include "studio/_icon.html" with name="eye-off" size=22 %}</span>
+</button>

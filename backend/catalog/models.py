@@ -28,6 +28,13 @@ class PoolType(models.Model):
     def has_price(self) -> bool:
         return self.price_from_kes is not None or self.price_on_request
 
+    @property
+    def best_for(self) -> str:
+        """Short "best for" line from catalog/guides.py, shown on a card that has no price yet."""
+        from .guides import guide_for
+
+        return (guide_for(self.slug) or {}).get("best_for", "")
+
 
 class BuildStage(models.Model):
     order = models.PositiveSmallIntegerField(unique=True)

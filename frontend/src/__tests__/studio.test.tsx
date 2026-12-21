@@ -33,6 +33,31 @@ describe('KSh input', () => {
   })
 })
 
+describe('password toggle', () => {
+  it('shows the button, reveals and hides the password, and hides it again on submit', () => {
+    document.body.innerHTML =
+      '<form><input id="pw" type="password"><button type="button" data-reveal="pw" aria-pressed="false" hidden></button></form>'
+    bindStudioHelpers(document)
+    const input = document.querySelector('input')!
+    const btn = document.querySelector('button')!
+    expect(btn.hidden).toBe(false)
+    btn.click()
+    expect(input.type).toBe('text')
+    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    btn.click()
+    expect(input.type).toBe('password')
+    btn.click()
+    document.querySelector('form')!.dispatchEvent(new Event('submit'))
+    expect(input.type).toBe('password')
+    expect(btn.getAttribute('aria-pressed')).toBe('false')
+  })
+  it('stays hidden when its field is missing', () => {
+    document.body.innerHTML = '<button type="button" data-reveal="nope" hidden></button>'
+    bindStudioHelpers(document)
+    expect(document.querySelector('button')!.hidden).toBe(true)
+  })
+})
+
 describe('PhotoUploader', () => {
   it('offers camera and gallery, uploads and shows the result', async () => {
     // jsdom can't decode images: the original file is uploaded (as on phones that can't shrink).

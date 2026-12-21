@@ -75,6 +75,9 @@
   a { color: var(--color-pool); }
   a:hover { color: var(--color-navy); }
   :focus-visible { outline: 3px solid var(--color-coral); outline-offset: 2px; }
+  /* A fieldset's default min-width is min-content: one holding a swipe row (the swatch rows)
+     grew to the row's full width and made the page 974 px wide on a 390 px phone. */
+  fieldset { min-width: 0; }
 }
 
 @utility blueprint-grid {

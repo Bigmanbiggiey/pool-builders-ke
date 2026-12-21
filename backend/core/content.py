@@ -6,11 +6,13 @@ from faq.models import FAQ
 from portfolio.models import NamedClient, Project, Testimonial
 
 # Top build videos from @poolbuilderske (read 2026-12-15); shown while no projects are published.
+# "art" is the stage the card draws (partials/tiktok_art.html). "thumb", a static path, replaces the
+# drawing with a still from the video. TODO(SPBK): stills, with their permission.
 TIKTOK_BUILDS = [
-    {"id": "7708976687869955349", "caption": "POV: You thought building a swimming pool was just digging a hole"},
-    {"id": "7700454006862204161", "caption": "Excavation"},
-    {"id": "7684173740241865992", "caption": "Filling up another dream pool"},
-    {"id": "7688774822658100498", "caption": "Our most-watched build video"},
+    {"id": "7708976687869955349", "caption": "POV: You thought building a swimming pool was just digging a hole", "art": "shell"},
+    {"id": "7700454006862204161", "caption": "Excavation", "art": "dig"},
+    {"id": "7684173740241865992", "caption": "Filling up another dream pool", "art": "fill"},
+    {"id": "7688774822658100498", "caption": "Our most-watched build video", "art": "full"},
 ]
 
 

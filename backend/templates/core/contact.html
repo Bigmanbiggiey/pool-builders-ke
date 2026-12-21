@@ -15,5 +15,13 @@
     {% if site.hours %}<p>{{ site.hours }}</p>{% endif %}
     {% if site.email %}<p><a href="mailto:{{ site.email }}">{{ site.email }}</a></p>{% endif %}
   </div>
+  <div class="rounded-[26px] bg-navy blueprint-grid p-7 text-white md:col-span-2">
+    <h2 class="mt-0 text-3xl font-extrabold">The fastest way to a quote</h2>
+    <ol class="m-0 grid list-none gap-4 p-0 text-lg leading-normal md:grid-cols-3">
+      <li><span class="font-mono text-sm text-aqua">01</span><b class="mt-1 block font-display">Draw your pool</b><span class="text-mist">Shape, size, depth and extras, sent to us in one message.</span><a href="{% url 'core:design' %}" class="mt-2 block font-bold text-aqua hover:text-white">Open the designer →</a></li>
+      <li><span class="font-mono text-sm text-aqua">02</span><b class="mt-1 block font-display">Send a photo of the spot</b><span class="text-mist">The slope, the space and the way in for machines.</span><a href="{% wa 'Hi SPBK! Here is a photo of where I would like a pool. Location: ' %}" data-lead="cta" target="_blank" rel="noopener" class="mt-2 block font-bold text-aqua hover:text-white">Send it on WhatsApp →</a></li>
+      <li><span class="font-mono text-sm text-aqua">03</span><b class="mt-1 block font-display">Free consultation</b><span class="text-mist">We go over the site and the design with you, then price your pool.</span>{% if site.tiktok_url %}<a href="{{ site.tiktok_url }}" class="mt-2 block font-bold text-aqua hover:text-white">See our builds on TikTok →</a>{% endif %}</li>
+    </ol>
+  </div>
 </div>
 {% endblock %}

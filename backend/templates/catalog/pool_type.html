@@ -10,10 +10,41 @@
       {% if pool_type.typical_size %}<p class="m-0 font-mono text-sm text-slate">TYPICAL SIZE · {{ pool_type.typical_size }}</p>{% endif %}
       {% if pool_type.price_from_kes %}<p class="my-2 font-display text-3xl font-extrabold">From {{ pool_type.price_from_kes|kes }}</p>{% endif %}
       {% if pool_type.build_time %}<p class="m-0 text-slate">{{ pool_type.build_time }}</p>{% endif %}
-      <a href="{% wa 'Hi SPBK! I would like to know more about: '|add:pool_type.name %}" data-lead="price_row" data-lead-pool="{{ pool_type.name }}" target="_blank" rel="noopener" class="btn btn-coral mt-4 w-full">Ask about a {{ pool_type.name|lower }}</a>
+      <a href="{% wa 'Hi SPBK! I would like to know more about: '|add:pool_type.name %}" data-lead="price_row" data-lead-pool="{{ pool_type.name }}" target="_blank" rel="noopener" class="btn btn-coral mt-4 w-full">Ask about {{ pool_type.name|lower|a_an }}</a>
     </aside>
   </div>
+  {% if guide %}
+  <div class="mt-14 grid gap-5 md:grid-cols-2">
+    <section class="rounded-[26px] bg-white p-6 md:p-7">
+      <h2 class="mt-0 mb-4 text-2xl font-extrabold md:text-3xl">Good for</h2>
+      <ul class="m-0 grid list-none gap-3 p-0 text-[17px] leading-normal">
+        {% for line in guide.suits %}<li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-aqua-tint font-bold text-pool">✓</span><span>{{ line }}</span></li>{% endfor %}
+      </ul>
+    </section>
+    <section class="rounded-[26px] bg-white p-6 md:p-7">
+      <h2 class="mt-0 mb-4 text-2xl font-extrabold md:text-3xl">Things to decide</h2>
+      <ul class="m-0 grid list-none gap-3 p-0 text-[17px] leading-normal">
+        {% for line in guide.decide %}<li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-coral-tint font-mono text-xs font-bold text-ink">{{ forloop.counter }}</span><span>{{ line }}</span></li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+  <div class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-navy blueprint-grid px-6 py-5 text-white md:px-7">
+    {% if guide.design %}
+    <p class="m-0 max-w-[560px] text-lg"><b class="font-display">Try it first.</b> Open the designer set up for {{ pool_type.name|lower|a_an }}, change anything, and send the plan for a free quote.</p>
+    <a href="{% url 'core:design' %}?{{ guide.design }}" class="btn btn-coral">Design {{ pool_type.name|lower|a_an }}</a>
+    {% else %}
+    <p class="m-0 max-w-[560px] text-lg"><b class="font-display">Start with photos.</b> Send pictures of your pool on WhatsApp and we will tell you what we see.</p>
+    <a href="{% wa 'Hi SPBK! Here are photos of my pool. I would like it renovated.' %}" data-lead="price_row" data-lead-pool="{{ pool_type.name }}" target="_blank" rel="noopener" class="btn btn-coral">Send photos on WhatsApp</a>
+    {% endif %}
+  </div>
+  {% endif %}
   {% if projects %}<h2 class="mt-16 text-3xl font-extrabold">{{ pool_type.name }}s we have built</h2>{% include "partials/project_cards.html" %}{% endif %}
+  {% if stages %}
+  <h2 class="mt-16 text-3xl font-extrabold">How we build it</h2>
+  <p class="text-[17px] text-slate">Every pool goes through the same stages, and each one goes up on our TikTok.</p>
+  {% include "partials/stage_list.html" %}
+  {% endif %}
+  {% if faqs %}<h2 class="mt-16 text-3xl font-extrabold">Questions</h2>{% include "partials/faq_list.html" %}{% endif %}
   {% if other_types %}
   <h2 class="mt-16 text-3xl font-extrabold">Other pools we build</h2>
   {% include "partials/price_cards.html" with pool_types=other_types %}

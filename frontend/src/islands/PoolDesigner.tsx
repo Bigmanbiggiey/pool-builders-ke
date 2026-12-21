@@ -222,6 +222,30 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     void import('./DesignShare').then((m) => setShare(() => m.DesignShare))
   }, [])
   // Photo mode, while the 3D view is up: the saved page and the share picture use it.
+  /* Peek bar: below the wide layout the plan sits above the controls, so once it scrolls away the
+     picks would change a pool nobody can see. Shown while the plan is above the screen and the
+     controls are still on it. */
+  const figureRef = useRef<HTMLElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    const fig = figureRef.current
+    const controls = controlsRef.current
+    if (!fig || !controls || typeof IntersectionObserver === 'undefined') return
+    let figAbove = false
+    let controlsOn = false
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.target === fig) figAbove = !e.isIntersecting && e.boundingClientRect.top < 0
+        else controlsOn = e.isIntersecting
+      }
+      setPeek(figAbove && controlsOn)
+    })
+    io.observe(fig)
+    io.observe(controls)
+    return () => io.disconnect()
+  }, [])
+
   const photo = useRef<((w: number) => Promise<Blob | null>) | null>(null)
   const take = () => (showing3d ? photo.current : null)
 
@@ -245,10 +269,32 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const dimY = y + h + 9
   const labels = labelPositions(plan)
 
+  /* The pool itself, drawn in the plan and again, small, in the peek bar. Lite phones and the plan
+     still show the picked colours: water, deck and coping. */
+  const planArt = (
+    <>
+      {plan.deck && <rect {...box(plan.deck)} rx={5} fill={resolved?.decking.colour ?? '#EFDDC3'} opacity={0.92} />}
+      <path d={plan.poolPath} fill={resolved?.finish.water ?? '#29B6D8'} stroke={resolved?.coping.colour ?? '#E3F6FA'} strokeWidth={resolved ? 1.4 : 0.6} />
+      {plan.infinityEdge && <rect {...box(plan.infinityEdge)} rx={1.2} fill="#8FE6F5" />}
+      {plan.steps.map((s, i) => (
+        <rect key={i} {...box(s)} rx={0.8} fill={['#B6EEF7', '#8FE0EF', '#6BD2E6'][i]} />
+      ))}
+      {plan.jacuzzi && (
+        <circle cx={plan.jacuzzi.cx} cy={plan.jacuzzi.cy} r={plan.jacuzzi.r} fill="#5FD0E6" stroke="#E3F6FA" strokeWidth={1.2} />
+      )}
+      {plan.lamps.map((l, i) => (
+        <g key={i}>
+          <circle cx={l.cx} cy={l.cy} r={3.2} fill="#FFF6B8" opacity={0.35} />
+          <circle cx={l.cx} cy={l.cy} r={1.4} fill="#FFF6B8" />
+        </g>
+      ))}
+    </>
+  )
+
   return (
     <div className="flex flex-wrap items-start gap-10">
-      {/* Plan */}
-      <figure className="blueprint-grid-fine m-0 min-w-0 flex-[1_1_600px] rounded-[28px] bg-navy p-6">
+      {/* Plan. Beside the controls (wide) it stays in view while they scroll past. */}
+      <figure ref={figureRef} className="blueprint-grid-fine m-0 min-w-0 flex-[1_1_600px] rounded-[28px] bg-navy p-6 wide:sticky wide:top-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-aqua">
           {can3d && status3d !== 'failed' ? (
             <div role="group" aria-label="View" className="flex gap-1 rounded-full bg-white/10 p-1 font-sans text-sm font-semibold">
@@ -284,22 +330,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
         )}
         <div className="relative" hidden={showing3d}>
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
-          {/* Lite phones and the plan still show the picked colours: water, deck and coping. */}
-          {plan.deck && <rect {...box(plan.deck)} rx={5} fill={resolved?.decking.colour ?? '#EFDDC3'} opacity={0.92} />}
-          <path d={plan.poolPath} fill={resolved?.finish.water ?? '#29B6D8'} stroke={resolved?.coping.colour ?? '#E3F6FA'} strokeWidth={resolved ? 1.4 : 0.6} />
-          {plan.infinityEdge && <rect {...box(plan.infinityEdge)} rx={1.2} fill="#8FE6F5" />}
-          {plan.steps.map((s, i) => (
-            <rect key={i} {...box(s)} rx={0.8} fill={['#B6EEF7', '#8FE0EF', '#6BD2E6'][i]} />
-          ))}
-          {plan.jacuzzi && (
-            <circle cx={plan.jacuzzi.cx} cy={plan.jacuzzi.cy} r={plan.jacuzzi.r} fill="#5FD0E6" stroke="#E3F6FA" strokeWidth={1.2} />
-          )}
-          {plan.lamps.map((l, i) => (
-            <g key={i}>
-              <circle cx={l.cx} cy={l.cy} r={3.2} fill="#FFF6B8" opacity={0.35} />
-              <circle cx={l.cx} cy={l.cy} r={1.4} fill="#FFF6B8" />
-            </g>
-          ))}
+          {planArt}
           {/* length */}
           <g stroke={DIM} strokeWidth={0.4}>
             <line x1={x} y1={dimY} x2={x + w} y2={dimY} />
@@ -346,7 +377,7 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
       </figure>
 
       {/* Controls */}
-      <div className="min-w-0 flex-[1_1_420px]">
+      <div ref={controlsRef} className="min-w-0 flex-[1_1_420px]">
         <fieldset className="m-0 mb-6 border-0 p-0">
           <legend className="mb-2.5 font-bold">Who is it for?</legend>
           <div className="grid grid-cols-2 gap-2.5">
@@ -522,6 +553,16 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
           <div className="mt-2.5 min-h-11" />
         )}
       </div>
+      {/* Fixed to the screen: last in the markup, so it never comes first in reading order. */}
+      <PeekBar
+        show={peek}
+        viewBox={peekViewBox(plan)}
+        title={custom ? aboutText(design) : `${SHAPES[design.shape]} · ${dims}`}
+        detail={`${depthText(depth)} · ${litresText(metrics.litres)}`}
+        onShow={() => figureRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      >
+        {planArt}
+      </PeekBar>
     </div>
   )
 }
@@ -616,6 +657,59 @@ function DepthCut({ depth, len }: { depth: Depth; len: number }) {
         <path d={`M${x0} 14 L${floor} L${x1} 14 Z`} fill="#BDEFF8" />
         <path d={`M${x0} 6 L${x0} 14 L${floor} L${x1} 14 L${x1} 6`} fill="none" stroke="#0B1D2C" strokeWidth={2} strokeLinejoin="round" />
       </svg>
+    </div>
+  )
+}
+
+/** The peek bar's drawing: the pool, its deck and jacuzzi, cropped close with a small margin. */
+export function peekViewBox(plan: ReturnType<typeof computePlan>): string {
+  const boxes = [{ x: plan.x, y: plan.y, w: plan.w, h: plan.h }]
+  if (plan.deck) boxes.push(plan.deck)
+  if (plan.jacuzzi) {
+    const { cx, cy, r } = plan.jacuzzi
+    boxes.push({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r })
+  }
+  const m = 4
+  const x0 = Math.min(...boxes.map((b) => b.x)) - m
+  const y0 = Math.min(...boxes.map((b) => b.y)) - m
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + m
+  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + m
+  return [x0, y0, x1 - x0, y1 - y0].map((n) => n.toFixed(1)).join(' ')
+}
+
+/** A slim bar under the site header (phones and tablets) with the pool as it is now, so every pick
+ *  shows. It repeats what the plan says, so screen readers skip it; tapping it scrolls back up. */
+function PeekBar({ show, viewBox, title, detail, onShow, children }: {
+  show: boolean
+  viewBox: string
+  title: string
+  detail: string
+  onShow: () => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-peek={show ? 'on' : 'off'}
+      className={`fixed inset-x-0 top-[57px] z-30 px-3 pt-2 transition-[translate,opacity] duration-200 md:top-0 wide:hidden ${
+        show ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-3 opacity-0'
+      }`}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={onShow}
+        className="blueprint-grid-fine mx-auto flex w-full max-w-[560px] cursor-pointer items-center gap-3 rounded-2xl border-0 bg-navy p-2 pr-4 text-left shadow-[0_10px_28px_rgba(11,29,44,.35)]"
+      >
+        <svg viewBox={viewBox} className="h-14 w-24 flex-none" preserveAspectRatio="xMidYMid meet">
+          {children}
+        </svg>
+        <span className="min-w-0 flex-1 leading-snug">
+          <b className="block truncate font-display text-[15px] text-white">{title}</b>
+          <span className="block truncate text-[13px] text-mist">{detail}</span>
+        </span>
+        <span className="flex-none font-mono text-xs text-aqua">PLAN ↑</span>
+      </button>
     </div>
   )
 }
