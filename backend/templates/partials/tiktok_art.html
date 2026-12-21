@@ -1,0 +1,35 @@
+{% comment %} The stage a build video shows, drawn as a section in the blueprint style (decorative).
+   art: dig | shell | fill | full. Anything else draws the finished pool. {% endcomment %}
+<svg aria-hidden="true" viewBox="0 0 200 120" class="block h-auto w-full" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  {# ground and soil #}
+  <path d="M0 38H200V120H0Z" fill="#8A7658" opacity=".55"/>
+  <path d="M0 38H200" stroke="#C9DAE6" stroke-width="1.5"/>
+  {% if art == "dig" %}
+  {# the hole, the spoil heap, the digger's bucket #}
+  <path d="M40 38L50 96H150L160 38Z" fill="#0B1D2C"/>
+  <path d="M40 38L50 96H150L160 38" stroke="#66D4E8" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <path d="M164 38c6-14 18-20 30-14v14Z" fill="#8A7658"/>
+  <path d="M120 14l22 12-6 10-20-4Z" fill="#FF6A4D"/>
+  <path d="M120 14L96 4" stroke="#FF6A4D" stroke-width="4"/>
+  <text x="100" y="115" text-anchor="middle" fill="#B6EEF7" font-size="8" class="font-mono" letter-spacing="1">EXCAVATION</text>
+  {% elif art == "shell" %}
+  {# the concrete shell, empty #}
+  <path d="M36 38V100H164V38" stroke="#C9DAE6" stroke-width="7" fill="#0B1D2C"/>
+  <path d="M36 38V100H164V38" stroke="#66D4E8" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <text x="100" y="115" text-anchor="middle" fill="#B6EEF7" font-size="8" class="font-mono" letter-spacing="1">CONCRETE SHELL</text>
+  {% elif art == "fill" %}
+  {# the shell half full, the hose over the edge #}
+  <path d="M36 38V100H164V38" stroke="#C9DAE6" stroke-width="7" fill="#0B1D2C"/>
+  <path d="M40 70H160V96H40Z" fill="#29B6D8"/>
+  <path d="M40 70c10-3 20 3 30 0s20 3 30 0 20 3 30 0 20 3 30 0" stroke="#B6EEF7" stroke-width="1.4"/>
+  <path d="M188 30c-20-10-40-8-46 6v24" stroke="#66D4E8" stroke-width="3"/>
+  <path d="M142 62v6" stroke="#B6EEF7" stroke-width="2" stroke-dasharray="2 3"/>
+  <text x="100" y="115" text-anchor="middle" fill="#B6EEF7" font-size="8" class="font-mono" letter-spacing="1">FILL</text>
+  {% else %}
+  {# the finished pool: tiled shell, blue water, a ladder #}
+  <path d="M36 38V100H164V38" stroke="#E3F6FA" stroke-width="7" fill="#29B6D8"/>
+  <path d="M40 46c10-3 20 3 30 0s20 3 30 0 20 3 30 0 20 3 30 0" stroke="#B6EEF7" stroke-width="1.4"/>
+  <path d="M146 30V62M156 30V62M146 40H156M146 50H156" stroke="#E3F6FA" stroke-width="2"/>
+  <text x="100" y="115" text-anchor="middle" fill="#B6EEF7" font-size="8" class="font-mono" letter-spacing="1">BLUE WATER</text>
+  {% endif %}
+</svg>

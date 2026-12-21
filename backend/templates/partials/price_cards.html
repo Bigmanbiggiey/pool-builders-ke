@@ -12,6 +12,7 @@
       <span>
         {% if t.price_from_kes %}<b class="font-display text-2xl">From {{ t.price_from_kes|kes }}</b>
         {% elif t.price_on_request %}<b class="font-display text-2xl">On request</b>
+        {% elif t.best_for %}<span class="block font-mono text-[11px] tracking-wider text-slate">BEST FOR</span><b class="font-display text-lg leading-tight">{{ t.best_for }}</b>
         {% else %}<b class="font-display text-xl">Free quote</b>{% endif %}
         {% if t.build_time %}<span class="block text-sm text-slate">{{ t.build_time }}</span>{% endif %}
       </span>

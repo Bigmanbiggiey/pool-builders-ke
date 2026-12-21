@@ -19,7 +19,8 @@
         {% if site.tiktok_likes_display %}<li class="rounded-full border border-line px-3.5 py-2">{{ site.tiktok_likes_display }} likes on our build videos</li>{% endif %}
       </ul>
     </div>
-    <div class="relative min-w-0 flex-[1_1_380px] pt-8 pr-0 pb-10 md:pr-6">
+    {# On phones the picture is kept small, so the designer starts closer to the top. #}
+    <div class="relative mx-auto w-full max-w-[300px] min-w-0 flex-[1_1_380px] pt-8 pr-0 pb-10 md:mx-0 md:max-w-none md:pr-6">
       <div class="blob flex aspect-square w-full items-center justify-center overflow-hidden bg-[#1C4A6E] text-mist">
         {% block hero_media %}
         {# TODO(SPBK): finished-pool photo or a short muted fill-up clip #}

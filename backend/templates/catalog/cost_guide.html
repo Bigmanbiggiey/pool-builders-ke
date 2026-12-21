@@ -16,11 +16,33 @@
     <li class="rounded-[22px] bg-white p-6"><b class="font-display text-xl">Finishes and extras</b><p class="mb-0 text-slate">Tiles, coping, lighting, a jacuzzi, steps and decking are chosen with you and priced line by line.</p></li>
   </ul>
 
+  <div class="mt-20 grid gap-5 md:grid-cols-2">
+    <section class="rounded-[26px] bg-white p-6 md:p-7">
+      <h2 class="mt-0 mb-4 text-2xl font-extrabold md:text-3xl">What we need to quote</h2>
+      <ol class="m-0 grid list-none gap-3 p-0 text-[17px] leading-normal">
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-aqua-tint font-mono text-xs font-bold">1</span><span><b>Where the site is.</b> County or town.</span></li>
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-aqua-tint font-mono text-xs font-bold">2</span><span><b>The pool you have in mind.</b> Shape, rough size and extras. <a href="{% url 'core:design' %}">The designer</a> puts all of it in one message.</span></li>
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-aqua-tint font-mono text-xs font-bold">3</span><span><b>Photos of the spot.</b> They show the slope, the space and the way in for machines.</span></li>
+      </ol>
+    </section>
+    <section class="rounded-[26px] bg-white p-6 md:p-7">
+      <h2 class="mt-0 mb-4 text-2xl font-extrabold md:text-3xl">Ways to keep the cost down</h2>
+      <ul class="m-0 grid list-none gap-3 p-0 text-[17px] leading-normal">
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-coral-tint font-bold">✓</span><span>A rectangle is the simplest shape to build and to cover.</span></li>
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-coral-tint font-bold">✓</span><span>Only as deep as you need: every extra step down means more digging, concrete and water.</span></li>
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-coral-tint font-bold">✓</span><span>Plaster instead of a fully tiled pool, with tiles only at the waterline.</span></li>
+        <li class="flex gap-3"><span aria-hidden="true" class="mt-1 flex size-6 flex-none items-center justify-center rounded-full bg-coral-tint font-bold">✓</span><span>Plan extras now, build some later: pipes for lights or a jacuzzi are cheap to lay in before the concrete.</span></li>
+      </ul>
+    </section>
+  </div>
+  <div class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-navy blueprint-grid px-6 py-5 text-white md:px-7">
+    <p class="m-0 max-w-[560px] text-lg"><b class="font-display">See what you are pricing.</b> Draw the pool, then send the plan on WhatsApp for a free quote.</p>
+    <a href="{% url 'core:design' %}" class="btn btn-coral">Design your pool</a>
+  </div>
+
   <h2 class="mt-20 text-3xl font-extrabold md:text-4xl">What you are paying for</h2>
   <p class="text-slate">Every pool goes through the same stages. You can watch each of them on our TikTok.</p>
-  <ol class="grid list-none gap-3 p-0 md:grid-cols-2">
-    {% for s in stages %}<li class="flex gap-3.5 rounded-[18px] bg-white px-4 py-3"><span class="flex size-[34px] flex-none items-center justify-center rounded-xl bg-navy text-sm font-bold text-white">{{ s.order }}</span><span><b class="block font-display text-lg">{{ s.title }}</b><span class="text-[15px] text-slate">{{ s.description }}{% if s.typical_duration %} · {{ s.typical_duration }}{% endif %}</span></span></li>{% endfor %}
-  </ol>
+  {% include "partials/stage_list.html" %}
 
   {% if faqs %}<h2 class="mt-20 text-3xl font-extrabold md:text-4xl">Questions</h2>{% include "partials/faq_list.html" %}{% endif %}
 </div>

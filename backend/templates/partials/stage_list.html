@@ -1,0 +1,4 @@
+{# The build stages as a numbered list (cost guide, pool pages). #}
+<ol class="grid list-none gap-3 p-0 md:grid-cols-2">
+    {% for s in stages %}<li class="flex gap-3.5 rounded-[18px] bg-white px-4 py-3"><span class="flex size-[34px] flex-none items-center justify-center rounded-xl bg-navy text-sm font-bold text-white">{{ s.order }}</span><span><b class="block font-display text-lg">{{ s.title }}</b><span class="text-[15px] text-slate">{{ s.description }}{% if s.typical_duration %} · {{ s.typical_duration }}{% endif %}</span></span></li>{% endfor %}
+  </ol>

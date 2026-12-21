@@ -188,3 +188,67 @@ def test_deferred_sections_hold_one_section_number(client):
     assert sections
     for section in sections:
         assert section.count("eyebrow-n") <= 1
+
+
+# --- Review fixes (2026-12-21) ---
+
+def test_pool_type_pages_say_a_or_an(client):
+    assert "Ask about an infinity pool" in client.get("/pools/infinity-pool/").content.decode()
+    assert "Ask about a family pool" in client.get("/pools/family-pool/").content.decode()
+
+
+def test_a_an_filter():
+    from core.templatetags.spbk import a_an
+
+    assert a_an("infinity pool") == "an infinity pool"
+    assert a_an("jacuzzi") == "a jacuzzi"
+    assert a_an("") == ""
+
+
+@pytest.mark.parametrize("slug", [t for t in __import__("catalog.guides", fromlist=["GUIDES"]).GUIDES])
+def test_every_pool_type_has_a_guide_and_its_page_uses_it(client, slug):
+    from catalog.guides import GUIDES
+
+    assert PoolType.objects.filter(slug=slug).exists(), "guide for a pool type that isn't seeded"
+    html = client.get(f"/pools/{slug}/").content.decode()
+    assert "Good for" in html and "Things to decide" in html and "How we build it" in html
+    guide = GUIDES[slug]
+    if guide["design"]:
+        assert f'/design/?{guide["design"]}' in html.replace("&amp;", "&")
+    else:
+        assert "Send photos on WhatsApp" in html
+
+
+def test_pool_page_has_no_duplicate_faq_markup(client):
+    assert '"FAQPage"' not in client.get("/pools/plunge-pool/").content.decode()
+
+
+def test_unpriced_cards_say_what_the_pool_is_best_for(client):
+    html = client.get("/").content.decode()
+    assert "Homes with children" in html and "Small gardens" in html
+    PoolType.objects.filter(slug="family-pool").update(price_from_kes=2500000)
+    html = client.get("/").content.decode()
+    assert "From KSh 2,500,000" in html
+
+
+def test_cost_guide_says_what_a_quote_needs(client):
+    text = visible_text(client.get("/swimming-pool-cost-kenya/").content.decode())
+    assert "What we need to quote" in text and "Ways to keep the cost down" in text
+
+
+def test_tiktok_cards_draw_their_stage(client):
+    html = client.get("/").content.decode()
+    for label in ("EXCAVATION", "CONCRETE SHELL", "FILL", "BLUE WATER"):
+        assert label in html
+
+
+def test_contact_page_shows_the_ways_to_a_quote(client):
+    text = visible_text(client.get("/contact/").content.decode())
+    assert "The fastest way to a quote" in text and "Free consultation" in text
+
+
+def test_missing_design_404_explains_saving(client):
+    r = client.get("/d/Zz9yXw8vUt7s/?wait=6")  # retries used up
+    assert r.status_code == 404
+    assert "data-design-missing" in r.content.decode()
+    assert "data-design-missing" not in client.get("/no-such-page/").content.decode()

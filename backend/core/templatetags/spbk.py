@@ -25,6 +25,13 @@ def kes(value) -> str:
 
 
 @register.filter
+def a_an(phrase: str) -> str:
+    """"infinity pool" -> "an infinity pool"; "family pool" -> "a family pool"."""
+    phrase = str(phrase)
+    return f"{'an' if phrase[:1].lower() in 'aeiou' else 'a'} {phrase}" if phrase else ""
+
+
+@register.filter
 def absolute_url(url: str) -> str:
     """A full URL for share tags: storage URLs may already be absolute (object storage) or site-relative."""
     if not url or url.startswith(("http://", "https://")):

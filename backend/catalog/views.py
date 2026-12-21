@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404, render
 from core import content
 from core.jsonld import breadcrumbs_jsonld, faq_jsonld
 
+from .guides import guide_for
 from .models import PoolType
 
 
@@ -28,6 +29,7 @@ def cost_guide(request):
 def pool_type_detail(request, slug):
     pool_type = get_object_or_404(PoolType, slug=slug, active=True)
     projects = pool_type.projects.published().select_related("county")[:6]
+    faq_list = content.faqs()
     return render(
         request,
         "catalog/pool_type.html",
@@ -35,6 +37,10 @@ def pool_type_detail(request, slug):
             "pool_type": pool_type,
             "projects": projects,
             "other_types": [t for t in content.pool_types() if t.pk != pool_type.pk],
+            "guide": guide_for(pool_type.slug),
+            "stages": content.stages(),
+            "faqs": faq_list,
+            # No FAQPage markup here: the same questions are marked up on the home page and cost guide.
             "jsonld": [
                 {
                     "@context": "https://schema.org",

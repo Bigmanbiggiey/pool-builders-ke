@@ -66,7 +66,7 @@ describe('PoolDesigner drawing', () => {
   it('draws the picked extras as sized shapes', () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" />)
     // default: steps + deck → 1 deck rect + 3 step rects, all with real width/height
-    const rects = [...container.querySelectorAll('svg rect')]
+    const rects = [...container.querySelectorAll('figure svg rect')]
     expect(rects).toHaveLength(4)
     for (const r of rects) {
       expect(Number(r.getAttribute('width'))).toBeGreaterThan(0)
