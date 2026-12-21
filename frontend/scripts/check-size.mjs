@@ -19,10 +19,11 @@ const BUDGETS = [
   // material studio and garden editor are separate chunks. Raised from 9.6 KB in phase H.
   // Studio's PoolViewer (phase L) reads designs and opens 3D through this chunk's exports, so
   // designer.ts stays in it rather than splitting into shared chunks that this count would miss.
-  // Raised from 10.5 KB (2026-12-21, at 10.4 KB) for the peek bar: the bar and its scroll watching
-  // are their own chunk (PeekBar.tsx, ~1 KB, loaded on the first scroll); ~0.2 KB of hook-up and
-  // the shared pool drawing stay here.
-  { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 10.75 * KB, after: null },
+  // Raised from 10.5 KB (2026-12-21, at 10.4 KB) for the configurator layout: five steps with tabs
+  // and Back / Next, the phone's start card and full-screen designer, and the view that follows the
+  // step (11.9 KB). The peek bar it replaces is gone. The step panels stay in this chunk so moving
+  // between steps never waits on a download.
+  { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 12.25 * KB, after: null },
   // Phase I: the free-form editor, with the custom-shape code and its outline tools. Loads when
   // *Draw your own shape* is picked. PLAN-3D.md sets 25 KB.
   { entry: 'src/islands/ShapeEditor.tsx', label: 'Free-form editor', max: 25 * KB, after: ['src/main.ts', 'src/islands/PoolDesigner.tsx'] },

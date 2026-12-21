@@ -8,6 +8,7 @@ import { clipStrip, densify, depthAt, poolModel, signedArea } from '../lib/pool3
 import { spots } from '../lib/pool3d/props'
 import { sunAt } from '../lib/pool3d/sky'
 import { PoolDesigner } from '../islands/PoolDesigner'
+import { sentText, toStep } from './designer-steps'
 
 const design = (d: Partial<Design>): Design => ({ ...INITIAL, ...d })
 afterEach(() => window.history.replaceState(null, '', '/'))
@@ -87,7 +88,7 @@ describe('garden sketch', () => {
 })
 
 describe('designer: use, depth and the message', () => {
-  const send = () => decodeURIComponent(screen.getByRole('link', { name: 'Send my design on WhatsApp' }).getAttribute('href')!.split('text=')[1])
+  const send = sentText
 
   it('starts with a home pool 1.2 m deep and says how much water', () => {
     render(<PoolDesigner whatsapp="254714855296" />)
@@ -99,6 +100,7 @@ describe('designer: use, depth and the message', () => {
     fireEvent.click(screen.getByLabelText('Hotel or business'))
     expect(send()).toMatch(/^Hi SPBK! I designed a pool for a hotel or business on your website\./)
     expect(send()).toContain('about 12 × 6 m\nDepth: 1.0 m to 1.8 m')
+    toStep('Size')
     fireEvent.click(screen.getByLabelText('Deep end'))
     fireEvent.click(screen.getByRole('button', { name: 'Deep end deeper' }))
     expect(send()).toContain('Depth: 1.2 m to 2.5 m')

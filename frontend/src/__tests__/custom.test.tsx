@@ -10,6 +10,7 @@ import { offsetOutline, poolModel } from '../lib/pool3d/geometry'
 import type { Pt } from '../lib/shape'
 import { ShapeEditor } from '../islands/ShapeEditor'
 import { PoolDesigner } from '../islands/PoolDesigner'
+import { sentText, toStep } from './designer-steps'
 
 const shape = (pts: Pt[], steps = 0): CustomShape => ({ pts, round: pts.map(() => 0), steps })
 const RECT = shape([[0, 0], [8, 0], [8, 4], [0, 4]], 3)
@@ -203,9 +204,10 @@ describe('designer with a custom shape', () => {
     render(<PoolDesigner whatsapp="254700000000" />)
     fireEvent.click(screen.getByLabelText(/Draw your own shape/))
     await waitFor(() => screen.getByRole('group', { name: /Your pool shape: 6 corners, fits in 10 × 5 m/ }))
-    expect(screen.getByText(/Size: about 36 m², fits in 10 × 5 m/)).toBeTruthy()
     await waitFor(() => expect(window.location.search).toContain('shape=custom&c=0,0;10,0;10,2.5;4.2,2.5;4.2,5;0,5;s5'))
     // Size presets give way to the editor.
+    toStep('Size')
     expect(screen.queryByRole('button', { name: 'Longer' })).toBeNull()
+    expect(sentText()).toContain('Size: about 36 m², fits in 10 × 5 m')
   })
 })

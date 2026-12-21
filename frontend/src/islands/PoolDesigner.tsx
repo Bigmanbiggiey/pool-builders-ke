@@ -19,7 +19,6 @@ import type { Pool3DFocus, Pool3DProps } from './pool3d/Pool3D'
 import type { GardenPlotProps } from './GardenPlot'
 import type { ShapeEditorProps } from './ShapeEditor'
 import type { DesignShareProps } from './DesignShare'
-import type { PeekBarProps } from './PeekBar'
 import { designerMessage, gardenPhotoMessage } from '../lib/messages'
 
 export interface PoolDesignerProps {
@@ -222,17 +221,6 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   useEffect(() => {
     void import('./DesignShare').then((m) => setShare(() => m.DesignShare))
   }, [])
-  /* Peek bar (PeekBar.tsx, its own chunk): below the wide layout the plan sits above the controls,
-     so once it scrolls away a pick would change a pool nobody can see. The chunk loads on the
-     first scroll; it watches the plan and the controls itself. */
-  const figureRef = useRef<HTMLElement>(null)
-  const controlsRef = useRef<HTMLDivElement>(null)
-  const [Peek, setPeek] = useState<ComponentType<PeekBarProps> | null>(null)
-  useEffect(() => {
-    const load = () => void import('./PeekBar').then((m) => setPeek(() => m.PeekBar))
-    addEventListener('scroll', load, { once: true, passive: true })
-    return () => removeEventListener('scroll', load)
-  }, [])
   // Photo mode, while the 3D view is up: the saved page and the share picture use it.
   const photo = useRef<((w: number) => Promise<Blob | null>) | null>(null)
   const take = () => (showing3d ? photo.current : null)
@@ -257,8 +245,8 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
   const dimY = y + h + 9
   const labels = labelPositions(plan)
 
-  /* The pool itself, drawn in the plan and again, small, in the peek bar. Lite phones and the plan
-     still show the picked colours: water, deck and coping. */
+  /* The pool itself, drawn in the plan and again in the phone's start card. Lite phones and the
+     plan still show the picked colours: water, deck and coping. */
   const planArt = (
     <>
       {plan.deck && <rect {...box(plan.deck)} rx={5} fill={resolved?.decking.colour ?? '#EFDDC3'} opacity={0.92} />}
@@ -279,283 +267,404 @@ export function PoolDesigner({ whatsapp, materials: catalogue = null }: PoolDesi
     </>
   )
 
-  return (
-    <div className="flex flex-wrap items-start gap-10">
-      {/* Plan. Beside the controls (wide) it stays in view while they scroll past. */}
-      <figure ref={figureRef} className="blueprint-grid-fine m-0 min-w-0 flex-[1_1_600px] rounded-[28px] bg-navy p-6 wide:sticky wide:top-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-aqua">
-          {can3d && status3d !== 'failed' ? (
-            <div role="group" aria-label="View" className="flex gap-1 rounded-full bg-white/10 p-1 font-sans text-sm font-semibold">
-              {(['plan', '3d'] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={v === '3d' ? show3d : () => setView('plan')}
-                  className={`min-h-9 rounded-full px-4 ${view === v ? 'bg-aqua text-navy' : 'text-mist'}`}
-                >
-                  {v === '3d' ? '3D' : 'Plan'}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span>PLAN · NOT TO SCALE</span>
-          )}
-          {can3d && status3d !== 'failed' && view === 'plan' && <span>NOT TO SCALE</span>}
-          {/* aria-live, not role="status": the share note below is the designer's status. */}
-          <span aria-live="polite" className="text-right" data-3d-note>
-            {view === '3d' && status3d === 'loading' && !Viewer ? 'Loading 3D…' : ''}
-            {status3d === 'failed' ? '3D isn’t available on this phone' : ''}
-          </span>
-          <span aria-hidden="true" className="hidden text-right sm:inline">
-            SPBK / {SHAPES[design.shape].toUpperCase()}{custom ? '' : ` / ${size.toUpperCase()}`}
-          </span>
-        </div>
-        {showing3d && Viewer && (
-          <div role="img" aria-label={describePlan(design, '3d')}>
-            <Viewer design={design} materials={resolved} focus={focus} onFail={fail3d} onReady={() => setStatus3d('ready')} onPhoto={(t) => (photo.current = t)} />
-          </div>
-        )}
-        <div className="relative" hidden={showing3d}>
-        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
-          {planArt}
-          {/* length */}
-          <g stroke={DIM} strokeWidth={0.4}>
-            <line x1={x} y1={dimY} x2={x + w} y2={dimY} />
-            <line x1={x} y1={dimY - 1.6} x2={x} y2={dimY + 1.6} />
-            <line x1={x + w} y1={dimY - 1.6} x2={x + w} y2={dimY + 1.6} />
-          </g>
-          {/* width */}
-          <g stroke={DIM} strokeWidth={0.4}>
-            <line x1={x + w + 13} y1={y} x2={x + w + 13} y2={y + h} />
-            <line x1={x + w + 11.4} y1={y} x2={x + w + 14.6} y2={y} />
-            <line x1={x + w + 11.4} y1={y + h} x2={x + w + 14.6} y2={y + h} />
-          </g>
-        </svg>
-        {/* Metre labels: HTML so they stay readable on phones (the SVG's aria-label already says the size). */}
-        <span
-          aria-hidden="true"
-          data-dim="length"
-          className="absolute -translate-x-1/2 -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
-          style={{ left: `${labels.length.left}%`, top: `${labels.length.top}%` }}
-        >
-          {plan.lengthLabel}
-        </span>
-        <span
-          aria-hidden="true"
-          data-dim="width"
-          className="absolute -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
-          style={{ left: `${labels.width.left}%`, top: `${labels.width.top}%` }}
-        >
-          {plan.widthLabel}
-        </span>
-        </div>
-        <figcaption className="mt-3.5 flex flex-wrap gap-2.5 text-[13px] text-mist">
-          <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[design.shape]}</span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5" data-size-chip>
-            {custom ? aboutText(design) : `${size} · about ${dims}`}
-          </span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5" data-volume>
-            {depthText(depth)} · about {litresText(metrics.litres)}
-          </span>
-          {showing3d && <span className="rounded-full bg-aqua/15 px-3 py-1.5 text-aqua">Figure is 1.7 m tall</span>}
-        </figcaption>
-        {showing3d && <p className="m-0 mt-2.5 font-mono text-[11px] text-aqua/80">ILLUSTRATION · YOUR POOL IS DESIGNED WITH YOU</p>}
-      </figure>
+  /* Configurator: five short steps beside a preview that never leaves the screen. Wide screens show
+     it in the page at one screen's height; phones open it full screen from a short card. */
+  const [stepAt, setStepAt] = useState(0)
+  const [reached, setReached] = useState(0)
+  const [open, setOpen] = useState(false)
+  const [surface, setSurface] = useState<Layer | 'look' | undefined>(undefined)
+  const panelRef = useRef<HTMLElement>(null)
+  const goTo = (i: number) => {
+    setStepAt(i)
+    setReached((r) => Math.max(r, i))
+    if (panelRef.current) panelRef.current.scrollTop = 0
+    // The view follows the step: the plan with metres for shape and size, 3D from extras on.
+    if (i >= 2 && can3d && status3d !== 'failed') show3d()
+    else setView('plan')
+  }
+  const openFull = () => {
+    if (open) return
+    track('Designer opened')
+    setOpen(true)
+    window.history.pushState({ ...window.history.state, designer: true }, '')
+  }
+  // Closing goes back a step in history, so the phone's Back button closes it too.
+  const closeFull = () => (window.history.state?.designer ? window.history.back() : setOpen(false))
+  useEffect(() => {
+    const onPop = () => setOpen(!!window.history.state?.designer)
+    addEventListener('popstate', onPop)
+    // Phones: "Design your pool" links open it; so do /design/, /#e-design and a shared design.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href$="#e-design"]')
+      if (a && narrow()) {
+        e.preventDefault()
+        openFull()
+      }
+    }
+    document.addEventListener('click', onClick)
+    if (narrow() && (shared || window.location.hash === '#e-design' || window.location.pathname.startsWith('/design'))) openFull()
+    return () => {
+      removeEventListener('popstate', onPop)
+      document.removeEventListener('click', onClick)
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle('designer-open', open)
+  }, [open])
 
-      {/* Controls */}
-      <div ref={controlsRef} className="min-w-0 flex-[1_1_420px]">
-        <fieldset className="m-0 mb-6 border-0 p-0">
-          <legend className="mb-2.5 font-bold">Who is it for?</legend>
-          <div className="grid grid-cols-2 gap-2.5">
-            {(Object.keys(USES) as Use[]).map((id) => (
-              <Choice key={id} type="radio" name={`${uid}-use`} checked={use === id} onChange={() => setUse(id)}>
-                {USES[id]}
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="m-0 mb-6 border-0 p-0">
-          <legend className="mb-2.5 font-bold">Shape</legend>
-          <div className="grid grid-cols-2 gap-2.5">
-            {Object.entries(SHAPES).map(([id, label]) => (
-              <Choice key={id} type="radio" name={`${uid}-shape`} checked={design.shape === id} onChange={() => setShape(id as ShapeId)} wide={id === 'custom'}>
-                {id === 'custom' ? <>Draw your own shape <span aria-hidden="true">✎</span></> : label}
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-        {custom && (
-          <section aria-label="Your shape" className="mb-6">
-            {ShapeTool && customStart ? (
-              <ShapeTool value={design.custom!} start={customStart.shape} startName={customStart.name} steps={design.extras.includes('steps')} onChange={setCustom} />
-            ) : (
-              <p className="m-0 text-sm text-slate">Loading the shape editor…</p>
-            )}
-          </section>
-        )}
-        <fieldset className="m-0 mb-6 border-0 p-0" hidden={custom}>
-          <legend className="mb-2.5 font-bold">Size</legend>
-          <div className="grid grid-cols-3 gap-2.5">
-            {Object.entries(SIZES).map(([id, s]) => (
-              <Choice key={id} type="radio" name={`${uid}-size`} checked={preset === id} onChange={() => setSize(id as SizeId)}>
-                {s.label}
-                <span className="block font-mono text-xs font-medium text-slate">~{s.len} × {s.wid} m</span>
-              </Choice>
-            ))}
-          </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-            <Stepper
-              name="Length"
-              value={design.len}
-              less="Shorter"
-              more="Longer"
-              canLess={canStep(design, 'len', -0.5)}
-              canMore={canStep(design, 'len', 0.5)}
-              onStep={(delta) => step('len', delta)}
-            />
-            <Stepper
-              name="Width"
-              value={design.wid}
-              less="Narrower"
-              more="Wider"
-              canLess={canStep(design, 'wid', -0.5)}
-              canMore={canStep(design, 'wid', 0.5)}
-              onStep={(delta) => step('wid', delta)}
-            />
-          </div>
-          <p className="sr-only" aria-live="polite">
-            {readout}
-          </p>
-        </fieldset>
-        <fieldset className="m-0 mb-6 border-0 p-0">
-          <legend className="mb-1 font-bold">Depth</legend>
-          <p className="mt-0 mb-2.5 text-sm text-slate">One depth all over, or a shallow end that slopes down to a deep end.</p>
-          <div className="grid grid-cols-3 gap-2.5">
-            {(Object.keys(DEPTH_MODES) as DepthMode[]).map((id) => (
-              <Choice key={id} type="radio" name={`${uid}-depth`} checked={depth.mode === id} onChange={() => setDepthMode(id)}>
-                {DEPTH_MODES[id].label}
-              </Choice>
-            ))}
-          </div>
-          <DepthCut depth={depth} len={design.len} />
-          <div className={`grid gap-2.5 ${depth.mode === 'same' ? 'grid-cols-1' : 'grid-cols-2'}`}>
-            <Stepper
-              name={depth.mode === 'same' ? 'Depth' : 'Shallow end'}
-              value={depth.shallow}
-              step={DEPTH_LIMITS.step}
-              less="Shallower"
-              more="Deeper"
-              canLess={canDepth('shallow', -DEPTH_LIMITS.step)}
-              canMore={canDepth('shallow', DEPTH_LIMITS.step)}
-              onStep={(delta) => stepDepth('shallow', delta)}
-            />
-            {depth.mode !== 'same' && (
-              <Stepper
-                name="Deep end"
-                value={depth.deep}
-                step={DEPTH_LIMITS.step}
-                less="Deep end shallower"
-                more="Deep end deeper"
-                canLess={canDepth('deep', -DEPTH_LIMITS.step)}
-                canMore={canDepth('deep', DEPTH_LIMITS.step)}
-                onStep={(delta) => stepDepth('deep', delta)}
-              />
-            )}
-          </div>
-        </fieldset>
-        <fieldset className="m-0 mb-6 border-0 p-0">
-          <legend className="mb-2.5 font-bold">Extras</legend>
-          <div className="flex flex-wrap gap-2.5">
-            {Object.entries(EXTRAS).map(([id, label]) => (
-              <Choice key={id} type="checkbox" pill checked={design.extras.includes(id as ExtraId)} onChange={() => toggleExtra(id as ExtraId)}>
-                <span aria-hidden="true">{design.extras.includes(id as ExtraId) ? '✓' : '+'}</span> {label}
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-        <section aria-label="Garden sketch" className="mb-6">
-          {design.garden && GardenEditor ? (
-            <GardenEditor
-              garden={design.garden}
-              pool={{ shape: design.shape, len: design.len, wid: design.wid, custom: design.custom }}
-              onChange={(g) => update((d) => ({ ...d, garden: fitGarden(g, d.len, d.wid) }))}
-              onRemove={() => update(({ garden: _g, ...d }) => d)}
-            />
-          ) : (
-            <button type="button" onClick={openGarden} className="btn min-h-12 w-full border-2 border-dashed border-[#9FB4C4] bg-white text-[15px] font-semibold text-ink">
-              {design.garden ? 'Edit your garden sketch' : '+ Sketch your garden (optional)'}
-            </button>
-          )}
-        </section>
-        {catalogue && Studio && (
-          <Studio
-            catalogue={catalogue}
-            value={design.materials}
-            onLook={onLook}
-            onSurface={onSurface}
-            previous={previousPick}
-            onCompare={onCompare}
-          />
-        )}
-        <label htmlFor={`${uid}-loc`} className="mb-2.5 block font-bold">
-          Where is the site?
-        </label>
-        <input
-          id={`${uid}-loc`}
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-          maxLength={80}
-          autoComplete="address-level2"
-          placeholder="County or town, e.g. Kiambu, Diani"
-          className="mb-5 box-border min-h-[52px] w-full rounded-[14px] border-2 border-[#C5D6DD] bg-white px-4 py-3 text-base"
-        />
-        <div className="rounded-[20px] bg-whatsapp-bg p-4">
-          <div className="mb-2 text-xs text-slate">Your WhatsApp message</div>
-          <p className="m-0 ml-4 whitespace-pre-line rounded-[14px_14px_4px_14px] bg-whatsapp-bubble px-4 py-3.5 text-sm leading-relaxed" aria-live="polite">
-            {message}
-          </p>
-        </div>
-        <a
-          href={whatsappHref(whatsapp, message)}
-          onClick={onSend}
-          target="_blank"
-          rel="noopener"
-          className="btn btn-coral mt-4 w-full text-lg"
-        >
-          Send my design on WhatsApp
-        </a>
-        <a
-          href={whatsappHref(whatsapp, gardenPhotoMessage())}
-          onClick={() => logLead({ source: 'garden_photo' })}
-          target="_blank"
-          rel="noopener"
-          className="btn btn-white mt-2.5 w-full border-2 border-[#C5D6DD] text-[15px] font-semibold"
-        >
-          Not sure? Send us a photo of your garden
-        </a>
-        {Share ? (
-          <Share code={code} query={query} link={link} title={shareTitle(design)} detail={`${depthText(depth)} · about ${litresText(metrics.litres)}`} whatsapp={whatsapp} take={take} />
-        ) : (
-          <div className="mt-2.5 min-h-11" />
-        )}
+  const last = STEPS.length - 1
+  const sendLink = (
+    <a href={whatsappHref(whatsapp, message)} onClick={onSend} target="_blank" rel="noopener" className="btn btn-coral min-h-[52px] flex-1 text-[17px]">
+      Send my design on WhatsApp
+    </a>
+  )
+
+  return (
+    <div className="designer">
+      {/* Phones, while closed: a short card with the pool as it is now. */}
+      <div className="blueprint-grid-fine rounded-[28px] bg-navy p-5 text-white wide:hidden" hidden={open}>
+        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true" className="mx-auto block h-auto w-full max-w-[420px]">
+          {planArt}
+        </svg>
+        <p className="mt-3 mb-4 text-[15px] text-mist">
+          {custom ? aboutText(design) : `${SHAPES[design.shape]} · ${size} · about ${dims}`} · {depthText(depth)}
+        </p>
+        <button type="button" onClick={openFull} className="btn btn-coral w-full text-lg">
+          {touched.current ? 'Carry on designing' : 'Start designing'}
+        </button>
+        <p className="mt-3 mb-0 text-center text-sm text-mist">Five quick steps, then it goes to our WhatsApp.</p>
       </div>
-      {/* Fixed to the screen: last in the markup, so it never comes first in reading order. */}
-      {Peek && (
-      <Peek
-        figure={figureRef}
-        controls={controlsRef}
-        plan={plan}
-        title={custom ? aboutText(design) : `${SHAPES[design.shape]} · ${dims}`}
-        detail={`${depthText(depth)} · ${litresText(metrics.litres)}`}
+
+      <div
+        data-designer-open={open ? '' : undefined}
+        onKeyDown={(e) => open && e.key === 'Escape' && closeFull()}
+        {...(open ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Draw your pool' } : {})}
+        className={`${open ? 'max-wide:fixed max-wide:inset-0 max-wide:z-[60] max-wide:flex' : 'max-wide:hidden'} flex-col bg-paper wide:grid wide:h-[min(860px,calc(100svh-3rem))] wide:grid-cols-[minmax(0,1fr)_440px] wide:gap-6`}
       >
-        {planArt}
-      </Peek>
-      )}
+        {/* Phones: the designer's own top bar. */}
+        <div className="flex h-14 flex-none items-center gap-2 bg-navy pr-4 pl-1 text-white wide:hidden">
+          <button type="button" onClick={closeFull} aria-label="Close the designer" className="flex size-11 items-center justify-center rounded-xl text-mist">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <p className="m-0 flex-1 font-display text-[19px] font-extrabold">Draw your pool</p>
+          <span className="font-mono text-xs text-aqua">STEP {stepAt + 1} OF {STEPS.length}</span>
+        </div>
+
+        {/* Preview */}
+        <figure className="blueprint-grid-fine m-0 flex min-w-0 flex-none flex-col bg-navy px-2 pb-2.5 wide:min-h-0 wide:rounded-[28px] wide:p-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-aqua max-wide:px-1">
+            {can3d && status3d !== 'failed' ? (
+              <div role="group" aria-label="View" className="flex gap-1 rounded-full bg-white/10 p-1 font-sans text-sm font-semibold">
+                {(['plan', '3d'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={v === '3d' ? show3d : () => setView('plan')}
+                    className={`min-h-9 rounded-full px-4 ${view === v ? 'bg-aqua text-navy' : 'text-mist'}`}
+                  >
+                    {v === '3d' ? '3D' : 'Plan'}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span>PLAN · NOT TO SCALE</span>
+            )}
+            {can3d && status3d !== 'failed' && view === 'plan' && <span>NOT TO SCALE</span>}
+            {/* aria-live, not role="status": the share note below is the designer's status. */}
+            <span aria-live="polite" className="text-right" data-3d-note>
+              {view === '3d' && status3d === 'loading' && !Viewer ? 'Loading 3D…' : ''}
+              {status3d === 'failed' ? '3D isn’t available on this phone' : ''}
+            </span>
+            <span aria-hidden="true" className="hidden text-right wide:inline">
+              SPBK / {SHAPES[design.shape].toUpperCase()}{custom ? '' : ` / ${size.toUpperCase()}`}
+            </span>
+          </div>
+          {/* 16:10, as wide as fits: on a phone no taller than a third of the screen. */}
+          <div className="flex flex-1 items-center wide:min-h-0">
+            <div className="mx-auto w-[min(100%,calc(34svh*1.6))] wide:w-full">
+              {showing3d && Viewer && (
+                <div role="img" aria-label={describePlan(design, '3d')}>
+                  <Viewer design={design} materials={resolved} focus={focus} onFail={fail3d} onReady={() => setStatus3d('ready')} onPhoto={(t) => (photo.current = t)} compact />
+                </div>
+              )}
+              <div className="relative" hidden={showing3d}>
+                <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={describePlan(design)} className="block h-auto w-full">
+                  {planArt}
+                  {/* length */}
+                  <g stroke={DIM} strokeWidth={0.4}>
+                    <line x1={x} y1={dimY} x2={x + w} y2={dimY} />
+                    <line x1={x} y1={dimY - 1.6} x2={x} y2={dimY + 1.6} />
+                    <line x1={x + w} y1={dimY - 1.6} x2={x + w} y2={dimY + 1.6} />
+                  </g>
+                  {/* width */}
+                  <g stroke={DIM} strokeWidth={0.4}>
+                    <line x1={x + w + 13} y1={y} x2={x + w + 13} y2={y + h} />
+                    <line x1={x + w + 11.4} y1={y} x2={x + w + 14.6} y2={y} />
+                    <line x1={x + w + 11.4} y1={y + h} x2={x + w + 14.6} y2={y + h} />
+                  </g>
+                </svg>
+                {/* Metre labels: HTML so they stay readable on phones (the SVG's aria-label already says the size). */}
+                <span
+                  aria-hidden="true"
+                  data-dim="length"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
+                  style={{ left: `${labels.length.left}%`, top: `${labels.length.top}%` }}
+                >
+                  {plan.lengthLabel}
+                </span>
+                <span
+                  aria-hidden="true"
+                  data-dim="width"
+                  className="absolute -translate-y-1/2 font-mono text-xs whitespace-nowrap text-aqua md:text-sm"
+                  style={{ left: `${labels.width.left}%`, top: `${labels.width.top}%` }}
+                >
+                  {plan.widthLabel}
+                </span>
+              </div>
+            </div>
+          </div>
+          <figcaption className="mt-2 flex flex-wrap gap-1.5 text-xs text-mist max-wide:px-1 wide:mt-3.5 wide:gap-2.5 wide:text-[13px]">
+            <span className="rounded-full bg-white/10 px-3 py-1.5">{SHAPES[design.shape]}</span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5" data-size-chip>
+              {custom ? aboutText(design) : `${size} · about ${dims}`}
+            </span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5 max-wide:hidden">{extraLabels.length ? extraLabels.join(' · ') : 'No extras'}</span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5" data-volume>
+              {depthText(depth)} · about {litresText(metrics.litres)}
+            </span>
+            {showing3d && <span className="rounded-full bg-aqua/15 px-3 py-1.5 text-aqua max-wide:hidden">Figure is 1.7 m tall</span>}
+          </figcaption>
+          {showing3d && <p className="m-0 mt-2 font-mono text-[11px] text-aqua/80 max-wide:hidden">ILLUSTRATION · YOUR POOL IS DESIGNED WITH YOU</p>}
+        </figure>
+
+        {/* Steps */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white wide:rounded-[28px] wide:border wide:border-rule">
+          <nav aria-label="Designer steps" className="flex-none border-b border-rule px-2 py-2 wide:px-3 wide:pt-3">
+            <ol className="m-0 grid list-none grid-cols-5 gap-1 p-0">
+              {STEPS.map((label, i) => {
+                const now = stepAt === i
+                const done = !now && i <= reached
+                return (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      onClick={() => goTo(i)}
+                      aria-current={now ? 'step' : undefined}
+                      className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[14px] text-xs font-semibold wide:text-[13px] ${now ? 'bg-navy text-white' : 'text-ink'}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${now ? 'bg-aqua text-navy' : done ? 'bg-water text-white' : 'bg-[#E8EEF1] text-slate'}`}
+                      >
+                        {done ? '✓' : i + 1}
+                      </span>
+                      {label}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+
+          <section ref={panelRef} aria-label={STEPS[stepAt]} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 wide:px-5" data-step={stepAt}>
+            {stepAt === 0 && (
+              <>
+                <fieldset className="m-0 mb-5 border-0 p-0">
+                  <legend className="mb-2.5 font-bold">Who is it for?</legend>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(Object.keys(USES) as Use[]).map((id) => (
+                      <Choice key={id} type="radio" name={`${uid}-use`} checked={use === id} onChange={() => setUse(id)}>
+                        {USES[id]}
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="m-0 mb-5 border-0 p-0">
+                  <legend className="mb-2.5 font-bold">Shape</legend>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {Object.entries(SHAPES).map(([id, label]) => (
+                      <Choice key={id} type="radio" name={`${uid}-shape`} checked={design.shape === id} onChange={() => setShape(id as ShapeId)} wide={id === 'custom'}>
+                        {id === 'custom' ? <>Draw your own shape <span aria-hidden="true">✎</span></> : label}
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                {custom && (
+                  <section aria-label="Your shape">
+                    {ShapeTool && customStart ? (
+                      <ShapeTool value={design.custom!} start={customStart.shape} startName={customStart.name} steps={design.extras.includes('steps')} onChange={setCustom} />
+                    ) : (
+                      <p className="m-0 text-sm text-slate">Loading the shape editor…</p>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
+
+            {stepAt === 1 && (
+              <>
+                {custom ? (
+                  <p className="mt-0 mb-5 text-sm text-slate">Your own shape sets the size: {aboutText(design)}. Change it in Shape.</p>
+                ) : (
+                  <fieldset className="m-0 mb-5 border-0 p-0">
+                    <legend className="mb-2.5 font-bold">Size</legend>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {Object.entries(SIZES).map(([id, s]) => (
+                        <Choice key={id} type="radio" name={`${uid}-size`} checked={preset === id} onChange={() => setSize(id as SizeId)}>
+                          {s.label}
+                          <span className="block font-mono text-xs font-medium text-slate">~{s.len} × {s.wid} m</span>
+                        </Choice>
+                      ))}
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                      <Stepper name="Length" value={design.len} less="Shorter" more="Longer" canLess={canStep(design, 'len', -0.5)} canMore={canStep(design, 'len', 0.5)} onStep={(delta) => step('len', delta)} />
+                      <Stepper name="Width" value={design.wid} less="Narrower" more="Wider" canLess={canStep(design, 'wid', -0.5)} canMore={canStep(design, 'wid', 0.5)} onStep={(delta) => step('wid', delta)} />
+                    </div>
+                  </fieldset>
+                )}
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className="mb-1 font-bold">Depth</legend>
+                  <p className="mt-0 mb-2.5 text-sm text-slate">One depth all over, or a shallow end that slopes down to a deep end.</p>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {(Object.keys(DEPTH_MODES) as DepthMode[]).map((id) => (
+                      <Choice key={id} type="radio" name={`${uid}-depth`} checked={depth.mode === id} onChange={() => setDepthMode(id)}>
+                        {DEPTH_MODES[id].label}
+                      </Choice>
+                    ))}
+                  </div>
+                  <DepthCut depth={depth} len={design.len} />
+                  <div className={`grid gap-2.5 ${depth.mode === 'same' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                    <Stepper
+                      name={depth.mode === 'same' ? 'Depth' : 'Shallow end'}
+                      value={depth.shallow}
+                      step={DEPTH_LIMITS.step}
+                      less="Shallower"
+                      more="Deeper"
+                      canLess={canDepth('shallow', -DEPTH_LIMITS.step)}
+                      canMore={canDepth('shallow', DEPTH_LIMITS.step)}
+                      onStep={(delta) => stepDepth('shallow', delta)}
+                    />
+                    {depth.mode !== 'same' && (
+                      <Stepper
+                        name="Deep end"
+                        value={depth.deep}
+                        step={DEPTH_LIMITS.step}
+                        less="Deep end shallower"
+                        more="Deep end deeper"
+                        canLess={canDepth('deep', -DEPTH_LIMITS.step)}
+                        canMore={canDepth('deep', DEPTH_LIMITS.step)}
+                        onStep={(delta) => stepDepth('deep', delta)}
+                      />
+                    )}
+                  </div>
+                </fieldset>
+              </>
+            )}
+
+            {stepAt === 2 && (
+              <>
+                <fieldset className="m-0 mb-5 border-0 p-0">
+                  <legend className="mb-2.5 font-bold">Extras</legend>
+                  <div className="flex flex-wrap gap-2.5">
+                    {Object.entries(EXTRAS).map(([id, label]) => (
+                      <Choice key={id} type="checkbox" pill checked={design.extras.includes(id as ExtraId)} onChange={() => toggleExtra(id as ExtraId)}>
+                        <span aria-hidden="true">{design.extras.includes(id as ExtraId) ? '✓' : '+'}</span> {label}
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <section aria-label="Garden sketch">
+                  {design.garden && GardenEditor ? (
+                    <GardenEditor
+                      garden={design.garden}
+                      pool={{ shape: design.shape, len: design.len, wid: design.wid, custom: design.custom }}
+                      onChange={(g) => update((d) => ({ ...d, garden: fitGarden(g, d.len, d.wid) }))}
+                      onRemove={() => update(({ garden: _g, ...d }) => d)}
+                    />
+                  ) : (
+                    <button type="button" onClick={openGarden} className="btn min-h-12 w-full border-2 border-dashed border-[#9FB4C4] bg-white text-[15px] font-semibold text-ink">
+                      {design.garden ? 'Edit your garden sketch' : '+ Sketch your garden (optional)'}
+                    </button>
+                  )}
+                </section>
+              </>
+            )}
+
+            {stepAt === 3 &&
+              (catalogue && Studio ? (
+                <Studio catalogue={catalogue} value={design.materials} onLook={onLook} onSurface={onSurface} previous={previousPick} onCompare={onCompare} tabbed group={surface} onGroup={setSurface} />
+              ) : (
+                <p className="m-0 text-[15px] text-slate">{catalogue ? 'Loading the finishes…' : 'We choose the finishes with you when we meet: plaster or tiles, coping, deck and lights.'}</p>
+              ))}
+
+            {stepAt === last && (
+              <>
+                <label htmlFor={`${uid}-loc`} className="mb-2.5 block font-bold">
+                  Where is the site?
+                </label>
+                <input
+                  id={`${uid}-loc`}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  maxLength={80}
+                  autoComplete="address-level2"
+                  placeholder="County or town, e.g. Kiambu, Diani"
+                  className="mb-5 box-border min-h-[52px] w-full rounded-[14px] border-2 border-[#C5D6DD] bg-white px-4 py-3 text-base"
+                />
+                <div className="rounded-[20px] bg-whatsapp-bg p-4">
+                  <div className="mb-2 text-xs text-slate">Your WhatsApp message</div>
+                  <p className="m-0 ml-4 whitespace-pre-line rounded-[14px_14px_4px_14px] bg-whatsapp-bubble px-4 py-3.5 text-sm leading-relaxed" aria-live="polite">
+                    {message}
+                  </p>
+                </div>
+                <a
+                  href={whatsappHref(whatsapp, gardenPhotoMessage())}
+                  onClick={() => logLead({ source: 'garden_photo' })}
+                  target="_blank"
+                  rel="noopener"
+                  className="btn btn-white mt-3 w-full border-2 border-[#C5D6DD] text-[15px] font-semibold"
+                >
+                  Not sure? Send us a photo of your garden
+                </a>
+                {Share ? (
+                  <Share code={code} query={query} link={link} title={shareTitle(design)} detail={`${depthText(depth)} · about ${litresText(metrics.litres)}`} whatsapp={whatsapp} take={take} />
+                ) : (
+                  <div className="mt-2.5 min-h-11" />
+                )}
+              </>
+            )}
+            <p className="sr-only" aria-live="polite">
+              {readout}
+            </p>
+          </section>
+
+          <div className="flex flex-none gap-2 border-t border-rule px-3 pt-2.5 pb-3.5 wide:px-4 wide:pb-4">
+            {stepAt > 0 && (
+              <button type="button" onClick={() => goTo(stepAt - 1)} className="btn btn-white min-h-[52px] border-2 border-[#C5D6DD] px-5 text-[15px] font-semibold">
+                <span aria-hidden="true">‹</span> Back
+              </button>
+            )}
+            {stepAt < last ? (
+              <button type="button" onClick={() => goTo(stepAt + 1)} className="btn btn-coral min-h-[52px] flex-1 text-[17px]">
+                Next: {STEPS[stepAt + 1]} <span aria-hidden="true">›</span>
+              </button>
+            ) : (
+              sendLink
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
+
+/** The designer's steps, in order. Finishes shows the material studio one surface at a time. */
+export const STEPS = ['Shape', 'Size', 'Extras', 'Finishes', 'Send'] as const
+
+/** Below the wide layout the designer opens full screen. */
+const narrow = () => typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 71.25rem)').matches
+
 
 function Choice({
   type,

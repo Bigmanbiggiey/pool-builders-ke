@@ -2,14 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BuildStages } from '../islands/BuildStages'
 import { PoolDesigner } from '../islands/PoolDesigner'
+import { sendLink, sentText, toStep } from './designer-steps'
 
 afterEach(() => {
   vi.restoreAllMocks()
   window.history.replaceState(null, '', '/')
 })
-
-const sentText = () =>
-  decodeURIComponent(screen.getByRole('link', { name: 'Send my design on WhatsApp' }).getAttribute('href')!.split('text=')[1])
 
 const beaconBody = async (beacon: ReturnType<typeof vi.fn>) => JSON.parse(await (beacon.mock.calls[0][1] as Blob).text())
 
@@ -17,11 +15,14 @@ describe('PoolDesigner', () => {
   it('rewrites the WhatsApp message and link as choices change', () => {
     render(<PoolDesigner whatsapp="254714855296" />)
     fireEvent.click(screen.getByLabelText('L-shape'))
+    toStep('Size')
     fireEvent.click(screen.getByLabelText(/Large/))
+    toStep('Extras')
     fireEvent.click(screen.getByLabelText(/Jacuzzi/))
+    toStep('Send')
     fireEvent.change(screen.getByLabelText('Where is the site?'), { target: { value: 'Nanyuki' } })
 
-    const send = screen.getByRole('link', { name: 'Send my design on WhatsApp' })
+    const send = sendLink()
     const text = decodeURIComponent(send.getAttribute('href')!.split('text=')[1])
     expect(text).toContain('Shape: L-shape')
     expect(text).toContain('Size: Large, about 10 × 5 m')
@@ -34,7 +35,7 @@ describe('PoolDesigner', () => {
     const beacon = vi.fn(() => true)
     Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
-    fireEvent.click(screen.getByRole('link', { name: 'Send my design on WhatsApp' }))
+    fireEvent.click(sendLink())
     expect(beacon).toHaveBeenCalledWith('/api/leads/', expect.any(Blob))
   })
 })
@@ -57,6 +58,7 @@ describe('BuildStages', () => {
 describe('PoolDesigner drawing', () => {
   it('labels the plan with the picked size in metres, as readable HTML text', () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Size')
     fireEvent.click(screen.getByLabelText(/Large/))
     expect(container.querySelector('[data-dim="length"]')?.textContent).toBe('10 m')
     expect(container.querySelector('[data-dim="width"]')?.textContent).toBe('5 m')
@@ -80,6 +82,7 @@ describe('PoolDesigner exact metres', () => {
     const beacon = vi.fn(() => true)
     Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
     const { container } = render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Size')
     fireEvent.click(screen.getByRole('button', { name: 'Longer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Longer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Longer' }))
@@ -91,7 +94,7 @@ describe('PoolDesigner exact metres', () => {
     expect(screen.getByText('Length 9.5 m, width 4 m')).toBeTruthy() // live readout
     expect(sentText()).toContain('Size: Custom, about 9.5 × 4 m')
 
-    fireEvent.click(screen.getByRole('link', { name: 'Send my design on WhatsApp' }))
+    fireEvent.click(sendLink())
     const body = await beaconBody(beacon)
     expect(body.size).toBe('Custom (9.5 × 4 m)')
     expect(body.page_url).toBe('/')
@@ -99,15 +102,17 @@ describe('PoolDesigner exact metres', () => {
 
   it('stops at the limits without losing focus', () => {
     render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Size')
     const wider = screen.getByRole('button', { name: 'Wider' })
     for (let i = 0; i < 12; i++) fireEvent.click(wider) // 4 m → capped at the 8 m length
-    expect(sentText()).toContain('about 8 × 8 m')
     expect(wider.getAttribute('aria-disabled')).toBe('true')
     expect(wider.hasAttribute('disabled')).toBe(false)
+    expect(sentText()).toContain('about 8 × 8 m')
   })
 
   it('a preset sets both metres again', () => {
     render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Size')
     fireEvent.click(screen.getByRole('button', { name: 'Shorter' }))
     fireEvent.click(screen.getByLabelText(/Plunge/))
     expect(sentText()).toContain('Size: Plunge, about 4 × 3 m')
@@ -123,7 +128,7 @@ describe('PoolDesigner share link', () => {
     expect((screen.getByLabelText('L-shape') as HTMLInputElement).checked).toBe(true)
     expect(sentText()).toContain('Size: Custom, about 9.5 × 4 m')
     expect(sentText()).toContain('Extras: Jacuzzi')
-    fireEvent.click(screen.getByRole('link', { name: 'Send my design on WhatsApp' }))
+    fireEvent.click(sendLink())
     const body = await beaconBody(beacon)
     expect(body.page_url).toBe('/design/?shared=1')
     expect(body.source).toBe('designer')
@@ -144,6 +149,7 @@ describe('PoolDesigner share link', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
     fireEvent.click(screen.getByLabelText('Infinity edge'))
+    toStep('Send')
     fireEvent.click(await screen.findByRole('button', { name: 'Share this design' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Link copied'))
     // The saved page's link (phase K), not the long designer link.
@@ -154,6 +160,7 @@ describe('PoolDesigner share link', () => {
     const share = vi.fn((_data: ShareData) => Promise.resolve())
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Send')
     fireEvent.click(await screen.findByRole('button', { name: 'Share this design' }))
     await waitFor(() => expect(share).toHaveBeenCalled())
     expect(share.mock.calls[0][0]).toMatchObject({ text: 'A rectangle pool, about 8 × 4 m. Designed on the SPBK website.' })

@@ -78,6 +78,8 @@
   /* A fieldset's default min-width is min-content: one holding a swipe row (the swatch rows)
      grew to the row's full width and made the page 974 px wide on a 390 px phone. */
   fieldset { min-width: 0; }
+  /* The designer, open full screen on a phone: the page behind it doesn't scroll. */
+  @media (width < 71.25rem) { html.designer-open { overflow: hidden; } }
 }
 
 @utility blueprint-grid {

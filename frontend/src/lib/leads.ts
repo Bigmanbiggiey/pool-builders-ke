@@ -20,7 +20,7 @@ export interface LeadPayload {
 }
 
 /** Plausible events (no personal data, ever). */
-export type TrackEvent = '3D opened' | '3D view' | 'Look picked' | 'Custom shape' | 'Design saved' | 'PDF' | '3D picture shared'
+export type TrackEvent = 'Designer opened' | '3D opened' | '3D view' | 'Look picked' | 'Custom shape' | 'Design saved' | 'PDF' | '3D picture shared'
 
 export function track(event: TrackEvent, props?: Record<string, string>): void {
   window.plausible?.(event, props ? { props } : undefined)

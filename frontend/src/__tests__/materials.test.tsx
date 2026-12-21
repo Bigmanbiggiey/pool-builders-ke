@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/preact'
+import { fireEvent, render, screen, within } from '@testing-library/preact'
 import { afterEach, describe, expect, it } from 'vitest'
 import { designQuery, INITIAL, parseDesign } from '../lib/designer'
 import {
@@ -8,6 +8,7 @@ import {
 import { swatchBackground } from '../lib/swatches'
 import { offsetOutline, signedArea } from '../lib/pool3d/geometry'
 import { PoolDesigner } from '../islands/PoolDesigner'
+import { sentText, toStep } from './designer-steps'
 
 const opt = (key: string, name: string, colour = '#CCCCCC', pattern: Pattern = 'smooth', water = ''): MaterialOption => ({ key, name, line: '', colour, water, pattern })
 
@@ -78,31 +79,40 @@ describe('coping outline', () => {
 })
 
 describe('PoolDesigner material studio', () => {
-  const send = () => decodeURIComponent(screen.getByRole('link', { name: 'Send my design on WhatsApp' }).getAttribute('href')!.split('text=')[1])
+  const send = sentText
 
   it('is hidden without a catalogue', () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" />)
+    toStep('Finishes')
     expect(container.querySelector('[data-material-studio]')).toBeNull()
     expect(send()).not.toContain('Finish:')
   })
 
   it('applies a look, then fine-tunes one surface, then compares back', async () => {
     const { container } = render(<PoolDesigner whatsapp="254714855296" materials={CAT} />)
-    // The studio is its own chunk, loaded just after the designer.
+    // The studio is its own chunk, loaded just after the designer; it is the Finishes step.
+    toStep('Finishes')
     fireEvent.click(await screen.findByRole('radio', { name: /Diani/ }))
     expect(send()).toContain('Look: Diani\nFinish: Classic white plaster\nWaterline: Blue glass mosaic')
     expect(window.location.search).toContain('m=white-plaster,blue-mosaic,coral-stone,coral-stone,warm')
     // The plan takes the picked colours.
     expect(container.querySelector('svg path')?.getAttribute('fill')).toBe('#3CC8E6')
 
+    // One surface at a time; the step remembers which one is open.
+    toStep('Finishes')
+    fireEvent.click(screen.getByRole('button', { name: 'Coping' }))
+    expect(container.querySelector('[data-layer="finish"]')).toBeNull()
     const coping = container.querySelector('[data-layer="coping"]')!
     fireEvent.click(coping.querySelector('input[type="radio"]:not(:checked)')!)
     expect(send()).toContain('Look: my own mix')
     expect(send()).toContain('Coping: Charcoal granite')
 
+    toStep('Finishes')
+    expect(container.querySelector('[data-layer="coping"]')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Compare with Diani/ }))
-    expect(send()).toContain('Look: Diani')
+    toStep('Finishes')
     expect(screen.getByRole('button', { name: /Compare with your last mix/ })).toBeTruthy()
+    expect(send()).toContain('Look: Diani')
   })
 
   it('opens a shared link with its picks, and drops picks the catalogue no longer has', () => {
@@ -111,6 +121,7 @@ describe('PoolDesigner material studio', () => {
     expect(send()).toContain('Look: Naivasha Dusk')
     window.history.replaceState(null, '', '/design/?shape=rectangle&m=gold,none,granite,timber,warm')
     const second = render(<PoolDesigner whatsapp="254714855296" materials={CAT} />)
+    fireEvent.click(within(second.container as HTMLElement).getByRole('button', { name: 'Send' }))
     expect(decodeURIComponent(second.container.querySelector('a[href*="wa.me"]')!.getAttribute('href')!)).not.toContain('Finish:')
   })
 })
