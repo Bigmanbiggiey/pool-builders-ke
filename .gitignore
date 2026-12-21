@@ -17,3 +17,4 @@ backend/preview.sqlite3
 backend/dev.sqlite3
 backend/dev-credentials.txt
 .lighthouseci/
+backend/private/

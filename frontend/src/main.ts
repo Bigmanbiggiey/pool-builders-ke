@@ -19,6 +19,8 @@ const loaders: Record<string, () => Promise<Island>> = {
       import('./islands/PoolDesigner'),
       /[?&]shape=custom(&|$)/.test(window.location.search) ? import('./lib/customKit').then((k) => k.loadCustom()) : null,
     ]).then(([m]) => as(m.PoolDesigner)),
+  // Studio, on a lead: the customer's 3D view.
+  PoolViewer: () => import('./islands/PoolViewer').then((m) => as(m.PoolViewer)),
   BuildStages: () => import('./islands/BuildStages').then((m) => as(m.BuildStages)),
   MobileCTA: () => import('./islands/MobileCTA').then((m) => as(m.MobileCTA)),
   ProjectPlan: () => import('./islands/ProjectIslands').then((m) => as(m.ProjectPlan)),

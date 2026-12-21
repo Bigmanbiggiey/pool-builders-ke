@@ -222,6 +222,18 @@ On the lead page, for Owners (leads stay Owner-only, as in `PLAN-ADMIN.md`).
 | **Files on the lead:** the builder uploads a survey PDF and site photos. Private storage, type and size checks, no geo-mapping | `leads/models.py`, `studio/` | pytest: wrong type refused; only Owners can open files |
 | **Copy spec as text** and **Print job sheet** | `studio/` | pytest |
 
+*Built (L):*
+- **The panel.** It sits on the lead page when the lead's message links a saved design (`design_code`, from K).
+  - **What it shows:** the customer's picture, *Look round it in 3D* (the same `Pool3D`, loaded on tap through the designer's chunk via `PoolViewer`), the plan, and the side cut (depth ×2).
+- **Measurements** come from `core/pool_metrics.builder_metrics`, checked by hand in `tests/test_builder.py`:
+  - water, surface, floor (following the slope), walls, area to finish, waterline, coping (none along an infinity edge);
+  - deck (the builder's width, or the 1.5 m drawn in 3D), steps, lights;
+  - **digging** and **pump flow**, only once the Owner sets an extra-dig margin and turnover hours.
+- **Builder settings** (`studio.BuilderSettings`) start empty, with no defaults, per the rule. *Copy spec as text* and the job sheet (an A4 page that prints on open) use the same figures.
+- **Files.** Survey PDFs (checked by content) and photos (re-saved as WebP, location data removed) go in `PRIVATE_ROOT`, outside `/media/`. They're served only by an Owner-only view, with `nosniff`, `no-store`, and PDFs as downloads.
+- **Size.** The designer stays one chunk (10.4 KB): `PoolViewer` imports only types and borrows the designer chunk's exports, so `designer.ts` isn't split into shared chunks.
+- **Staging:** set `PRIVATE_ROOT` to a folder the web server doesn't serve, and back it up with the database.
+
 ## P. Pitch prep (½–1 day)
 
 - Staging deploy with a short demo link.

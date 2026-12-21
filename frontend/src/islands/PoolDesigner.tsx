@@ -625,3 +625,18 @@ function firstOfEach(cat: Catalogue): Look {
   const first = (l: Layer) => cat.layers[l][0]?.key ?? ''
   return { key: '', name: '', line: '', dusk: false, finish: first('finish'), waterline: first('waterline'), coping: first('coping'), decking: first('decking'), glow: first('glow') }
 }
+
+/** For Studio's PoolViewer: a saved design read the designer's way, with its materials resolved, or
+ *  null where 3D can't run. Exported from here so the viewer borrows this chunk instead of splitting
+ *  designer.ts and friends into shared chunks (which would grow what the public designer loads). */
+export async function viewerDesign(query: string, catalogue: Catalogue | null): Promise<{ design: Design; materials: ReturnType<typeof resolve> } | null> {
+  if (!supports3D()) return null
+  if (/[?&]shape=custom(&|$)/.test(`?${query}`)) await loadCustom()
+  const d = parseDesign(`?${query}`).design
+  const picks = validPick(d.materials, catalogue)
+  const design = { ...d, materials: picks || undefined }
+  return { design, materials: resolve(design.materials, catalogue) }
+}
+
+/** Studio's PoolViewer opens the 3D view through here too, so the 3D chunk keeps a single importer. */
+export const loadPool3D = () => import('./pool3d/Pool3D')

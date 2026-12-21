@@ -11,7 +11,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -22,16 +22,21 @@ from areas.models import County
 from catalog.models import Look, MaterialOption, PoolType
 from core.models import SiteSettings
 from faq.models import FAQ
-from leads.models import Lead
+from designs.builder import builder_view
+from designs.spec import read as read_design
+from designs.views import plan_svg
+from leads.models import Lead, LeadFile
 from portfolio.models import NamedClient, Project, ProjectImage, Testimonial
 
 from . import roles
 from .changelog import log
 from .checklist import hidden_items
 from .forms import (CountyForm, FAQForm, InviteForm, NamedClientForm, PriceFormSet, ProjectBasicsForm,
-                    ProjectPublishForm, SiteDetailsForm, TestimonialForm, LookForm, MaterialOptionForm)
+                    ProjectPublishForm, SiteDetailsForm, TestimonialForm, LookForm, MaterialOptionForm,
+                    BuilderSettingsForm, LeadFileForm)
 from .images import delete_with_variants, process_upload
-from .models import ChangeLog, Invite
+from .lead_files import save_lead_file
+from .models import BuilderSettings, ChangeLog, Invite
 from .roles import ALL, OWNERS, studio_view
 from .views_auth import _new_backup_codes
 
@@ -134,8 +139,83 @@ def lead_detail(request, pk):
         lead.save()
         back = request.POST.get("back") or reverse("studio:lead", args=[lead.pk])
         return redirect(back if back.startswith("/studio/") else reverse("studio:lead", args=[lead.pk]))
-    return render(request, "studio/lead.html", {"lead": lead, "statuses": Lead.STATUSES,
+    return render(request, "studio/lead.html", {"lead": lead, "statuses": Lead.STATUSES, **_builder_context(lead),
                                                 "first_line": (lead.message_text or "").splitlines()[0] if lead.message_text else ""})
+
+
+def _builder_context(lead) -> dict:
+    """The builder view of the lead's saved design, if it has one that still reads."""
+    saved = lead.design
+    shared = read_design(saved.query) if saved else None
+    if not shared:
+        return {"files": lead.files.all(), "file_form": LeadFileForm()}
+    from core import content
+
+    return {
+        "saved": saved,
+        "builder": builder_view(shared),
+        "plan": plan_svg(shared),
+        "viewer_props": {"query": shared.query, "materials": content.materials()},
+        "files": lead.files.all(),
+        "file_form": LeadFileForm(),
+    }
+
+
+@studio_view(*OWNERS)
+def lead_job_sheet(request, pk):
+    lead = get_object_or_404(Lead, pk=pk)
+    ctx = _builder_context(lead)
+    if "builder" not in ctx:
+        raise Http404
+    return render(request, "studio/job_sheet.html", {"lead": lead, **ctx})
+
+
+@studio_view(*OWNERS)
+@require_POST
+def lead_file_upload(request, pk):
+    lead = get_object_or_404(Lead, pk=pk)
+    form = LeadFileForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            f = save_lead_file(lead, form.cleaned_data["file"], request.user)
+            log(request, f"Added {f.get_kind_display().lower()} “{f.name}” to a lead", reverse("studio:lead", args=[lead.pk]))
+            messages.success(request, f"Added {f.name}.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+    else:
+        messages.error(request, "Choose a file first.")
+    return redirect(reverse("studio:lead", args=[lead.pk]) + "#files")
+
+
+@studio_view(*OWNERS)
+def lead_file(request, pk, file_pk):
+    f = get_object_or_404(LeadFile, pk=file_pk, lead_id=pk)
+    if request.method == "POST":
+        f.file.delete(save=False)
+        f.delete()
+        log(request, f"Removed “{f.name}” from a lead", reverse("studio:lead", args=[pk]))
+        messages.success(request, f"Removed {f.name}.")
+        return redirect(reverse("studio:lead", args=[pk]) + "#files")
+    is_pdf = f.kind == "survey"
+    response = FileResponse(f.file.open("rb"), content_type="application/pdf" if is_pdf else "image/webp",
+                            as_attachment=is_pdf, filename=f.name if is_pdf else None)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@studio_view(*OWNERS)
+def builder_settings(request):
+    obj = BuilderSettings.load()
+    form = BuilderSettingsForm(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        if form.changed_data:
+            log(request, "Updated builder settings: " + ", ".join(str(form.fields[n].label) for n in form.changed_data), reverse("studio:builder"))
+        messages.success(request, "Saved. Lead measurements use them now.")
+        return redirect("studio:builder")
+    return render(request, "studio/simple_form.html", {"form": form, "obj": obj, "noun": "builder settings",
+                                                       "heading": "Builder settings", "list_url": reverse("studio:more")})
 
 
 @studio_view(*OWNERS)
@@ -534,6 +614,7 @@ def more(request):
              ("areas", "Areas", "pin", "County pages and “Where we build”"),
              ("materials", "Materials", "swatch", "Finishes, tiles, coping, decks and looks in the pool designer")]
     if request.studio_role in OWNERS:
+        items.append(("builder", "Builder settings", "tag", "Dig margin, pump turnover and deck width for lead measurements"))
         items.append(("team", "Team", "users", "Invite or disable Editors"))
     items.append(("account", "Account", "user", "Password and 2-step login"))
     return render(request, "studio/more.html", {"items": items, "bio_links": bio_links() if request.studio_role in OWNERS else None})

@@ -17,6 +17,8 @@ const BUDGETS = [
   // Was 4.6 KB before the 3D work. Now also holds Home / Hotel, depth (with its side cut), the
   // volume readout and reading shared garden sketches, which the message needs at once. The 3D view,
   // material studio and garden editor are separate chunks. Raised from 9.6 KB in phase H.
+  // Studio's PoolViewer (phase L) reads designs and opens 3D through this chunk's exports, so
+  // designer.ts stays in it rather than splitting into shared chunks that this count would miss.
   { entry: 'src/islands/PoolDesigner.tsx', label: 'Designer island', max: 10.5 * KB, after: null },
   // Phase I: the free-form editor, with the custom-shape code and its outline tools. Loads when
   // *Draw your own shape* is picked. PLAN-3D.md sets 25 KB.

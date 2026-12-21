@@ -1,5 +1,7 @@
 from django.db import models
 
+from core.private_storage import get_private_storage
+
 
 class Lead(models.Model):
     """A visitor's intent to contact SPBK on WhatsApp. Holds no name or phone number."""
@@ -65,3 +67,23 @@ class Lead(models.Model):
             return self.pool_type
         first = (self.message_text or "").splitlines()
         return first[0][:80] if first else self.get_source_display()
+
+
+class LeadFile(models.Model):
+    """The builder's own file on a lead: a survey PDF or a site photo. Private: Owners only."""
+
+    KINDS = [("survey", "Survey PDF"), ("photo", "Site photo")]
+
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="files")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    file = models.FileField(upload_to="leads/%Y/%m/", storage=get_private_storage)
+    name = models.CharField(max_length=120, help_text="The file's name as uploaded.")
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return self.name

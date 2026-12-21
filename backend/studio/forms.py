@@ -366,3 +366,35 @@ class LookForm(StyledForm, forms.ModelForm):
             self.fields.pop("key")
         self.style()
 
+
+
+# --- Builder settings (Owner) -------------------------------------------------------------
+
+class BuilderSettingsForm(StyledForm, forms.ModelForm):
+    decimal_fields = ("extra_dig_margin", "turnover_hours", "deck_width")
+
+    class Meta:
+        from .models import BuilderSettings
+
+        model = BuilderSettings
+        fields = ["extra_dig_margin", "turnover_hours", "deck_width"]
+
+    LIMITS = {"extra_dig_margin": (0, 2), "turnover_hours": (1, 24), "deck_width": (0.3, 6)}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style()
+
+    def clean(self):
+        data = super().clean()
+        for name, (lo, hi) in self.LIMITS.items():
+            v = data.get(name)
+            if v is not None and not lo <= v <= hi:
+                self.add_error(name, f"Between {lo:g} and {hi:g}.")
+        return data
+
+
+# --- Files on a lead (Owner) ---------------------------------------------------------------
+
+class LeadFileForm(forms.Form):
+    file = forms.FileField()
