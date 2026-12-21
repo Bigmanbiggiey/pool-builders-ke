@@ -241,6 +241,8 @@ On the lead page, for Owners (leads stay Owner-only, as in `PLAN-ADMIN.md`).
 - A 2-minute walkthrough: a TikTok visitor draws, picks a look and sends; then SPBK opens the lead and sees the numbers.
 - A real mid-range Android phone and the TikTok in-app browser, end to end.
 
+*Built (P):* `designs/management/commands/seed_demo_designs.py` (four leads marked DEMO three ways, refreshable, `--delete` removes only them, refuses with DEBUG off unless `--staging`; `tests/test_demo.py`) and `PITCH.md` (the timed 2-minute script, the staging steps, the phone checklist). Staging and the real-phone run are yours: they need the VPS and a phone.
+
 ---
 
 ## Order
