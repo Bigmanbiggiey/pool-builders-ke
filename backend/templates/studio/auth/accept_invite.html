@@ -3,8 +3,8 @@
 {% block content %}
 <h1 class="m-0 mt-10 mb-2.5 text-[30px] leading-[1.05] font-extrabold tracking-tight">Join SPBK Studio</h1>
 <p class="m-0 mb-6 text-base leading-normal text-mist">You’re joining as <b class="text-white">{{ invite.get_role_display }}</b> with <b class="text-white">{{ invite.email }}</b>. Next you’ll set up 2-step login.</p>
-<form method="post" class="flex flex-col gap-4 [&_input]:border-line [&_input]:bg-navy-2 [&_input]:text-white [&_label]:text-white">{% csrf_token %}
-  {% for field in form %}{% include "studio/_field.html" %}{% endfor %}
+<form method="post" class="flex flex-col gap-4 [&_input]:border-line [&_input]:bg-navy-2 [&_input]:text-white [&_label]:text-white [&_p.text-slate]:text-mist">{% csrf_token %}
+  {% for field in form %}{% include "studio/_field.html" with tone="dark" %}{% endfor %}
   <button class="btn btn-coral mt-2 min-h-14 cursor-pointer border-0 text-[17px]">Create my account</button>
 </form>
 {% endblock %}

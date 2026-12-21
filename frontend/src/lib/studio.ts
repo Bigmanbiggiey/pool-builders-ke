@@ -29,6 +29,19 @@ export function bindStudioHelpers(root: Document = document): void {
       if (!window.confirm(form.dataset.confirm ?? 'Are you sure?')) e.preventDefault()
     })
   })
+  // Show/hide password: <button data-reveal="input-id" hidden>. The field goes back to hidden on
+  // submit, so the browser never stores or offers it as plain text.
+  root.querySelectorAll<HTMLButtonElement>('button[data-reveal]').forEach((btn) => {
+    const input = root.getElementById(btn.dataset.reveal ?? '')
+    if (!(input instanceof HTMLInputElement)) return
+    const show = (on: boolean) => {
+      input.type = on ? 'text' : 'password'
+      btn.setAttribute('aria-pressed', String(on))
+    }
+    btn.hidden = false
+    btn.addEventListener('click', () => show(input.type === 'password'))
+    input.form?.addEventListener('submit', () => show(false))
+  })
   // KSh inputs show thousands separators as you type.
   root.querySelectorAll<HTMLInputElement>('input[data-kes]').forEach((input) => {
     input.addEventListener('input', () => {

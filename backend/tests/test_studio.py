@@ -446,3 +446,25 @@ def test_digest_reports_leads_waiting(settings):
 
 def test_groups_exist():
     assert set(Group.objects.values_list("name", flat=True)) >= {"Owner", "Editor"}
+
+
+def test_every_password_field_has_a_show_hide_toggle(client):
+    import re
+
+    def toggles(html):
+        # each password input has a toggle pointing at its id
+        ids = re.findall(r'<input[^>]*type="password"[^>]*id="([^"]+)"|<input[^>]*id="([^"]+)"[^>]*type="password"', html)
+        ids = {a or b for a, b in ids}
+        targets = set(re.findall(r'data-reveal="([^"]+)"', html))
+        return ids, targets
+
+    ids, targets = toggles(client.get(reverse("studio:login")).content.decode())
+    assert ids == targets == {"password"}
+
+    invite = Invite.objects.create(email="new@example.com")
+    ids, targets = toggles(client.get(reverse("studio:accept_invite", args=[invite.token])).content.decode())
+    assert len(ids) == 2 and ids == targets
+
+    signed_in(client, "owner")
+    ids, targets = toggles(client.get(reverse("studio:account")).content.decode())
+    assert len(ids) == 3 and ids == targets  # old, new, new again
